@@ -1,0 +1,13 @@
+NGSL — New General Service List
+
+The New General Service List (NGSL) is licensed under CC BY-SA 4.0.
+
+Source: https://www.newgeneralservicelist.com/
+
+NGSL data: NGSL_12_stats.csv (official list, 2 809 unique lemmas with SFI rank and
+adjusted frequency per million), supplemented by SUP_lemmatized.csv (lemmatized days,
+months, numbers).
+
+This application vendors a top-N slice of the NGSL (see src/data/ngsl/README.md) for the
+deterministic graded-reader level engine. Attribution is required; the full list is not
+shipped to prompts.

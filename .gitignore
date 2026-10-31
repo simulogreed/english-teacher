@@ -1,0 +1,46 @@
+# Dependencies
+node_modules
+
+# Build output
+dist/
+.vite/
+
+# Test coverage
+coverage/
+
+# E2E runtime artifacts (reports and run markers)
+e2e/reports/
+e2e/.last-run.json
+e2e/.keep-open
+e2e/.roleplay-backup.json
+
+# wdio run logs
+logs/
+
+# Environment (kept out of the repo by convention; never commit secrets)
+.env
+.env.*
+!.env.example
+
+# Local databases
+*.db
+*.db-journal
+*.sqlite
+
+# macOS
+.DS_Store
+
+# Tauri generated schemas
+src-tauri/gen/
+
+# llama-server is downloaded by scripts/fetch-llama.mjs — never commit
+src-tauri/resources/llama/
+# sherpa-onnx (STT) is downloaded by scripts/fetch-stt.mjs — never commit
+src-tauri/resources/stt/
+
+# Vocabulary-seeder response cache (scripts/seed-vocab.mjs) — never commit
+.seed-cache/
+
+# Editor/IDE
+.idea/
+*.swp

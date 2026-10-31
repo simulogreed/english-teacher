@@ -1,0 +1,69 @@
+name: 🐛 Bug report
+description: Something is broken or behaves unexpectedly
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please fill in the sections below.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: A clear description of the bug. What did you expect to happen instead?
+      placeholder: The app … when I …
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Click …
+        3. See error
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Windows
+        - Linux
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: See Settings → About, or the release you downloaded
+      placeholder: "0.1.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: model
+    attributes:
+      label: Selected LLM model (if relevant)
+      options:
+        - qwen3-4b (default)
+        - qwen35-4b
+        - gemma4-e4b
+        - llama-3.2-3b
+        - "— / not relevant"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Errors from the app, console output, screenshots — anything that helps
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Preflight
+      options:
+        - label: I searched the existing issues — this is not a duplicate
+          required: true
+        - label: This is a bug, not a feature idea (feature requests use the other template)
+          required: true

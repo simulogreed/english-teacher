@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Lint · Typecheck · Test · Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Format check
+        run: npm run format:check
+
+      - name: Schema drift check
+        run: npm run db:check
+
+      - name: Typecheck & build frontend
+        # Direct tsc + vite build: skips `prebuild`, which downloads the
+        # llama.cpp / STT sidecars (needed only for the desktop bundle).
+        run: |
+          npx tsc
+          npx vite build
+
+      - name: Unit & integration tests
+        run: npx vitest run

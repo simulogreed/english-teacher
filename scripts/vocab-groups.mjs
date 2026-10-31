@@ -1,0 +1,117 @@
+// Vocabulary groups metadata
+export const groups = [
+  {
+    name: "People & Family",
+    cefr_level: "A1",
+    description: "Words for family members, relationships, and describing people",
+    sort_order: 1,
+  },
+  {
+    name: "Home & Furniture",
+    cefr_level: "A1",
+    description: "Rooms, furniture, and things around the house",
+    sort_order: 2,
+  },
+  {
+    name: "Food & Drink",
+    cefr_level: "A1",
+    description: "Common foods, drinks, and meals",
+    sort_order: 3,
+  },
+  {
+    name: "Clothing",
+    cefr_level: "A1",
+    description: "Items of clothing and accessories",
+    sort_order: 4,
+  },
+  {
+    name: "Nature & Weather",
+    cefr_level: "A1",
+    description: "Natural world, weather, and seasons",
+    sort_order: 5,
+  },
+  {
+    name: "Body & Health",
+    cefr_level: "A1",
+    description: "Parts of the body, health, and medicine",
+    sort_order: 6,
+  },
+  {
+    name: "School & Study",
+    cefr_level: "A1",
+    description: "Education, classroom objects, and studying",
+    sort_order: 7,
+  },
+  {
+    name: "Transport & Travel",
+    cefr_level: "A1",
+    description: "Vehicles, travel, and directions",
+    sort_order: 8,
+  },
+  {
+    name: "Sports & Entertainment",
+    cefr_level: "A1",
+    description: "Free time, hobbies, and entertainment",
+    sort_order: 9,
+  },
+  {
+    name: "Time & Calendar",
+    cefr_level: "A1",
+    description: "Days, months, seasons, and telling time",
+    sort_order: 10,
+  },
+  {
+    name: "Emotions & Opinions",
+    cefr_level: "A1",
+    description: "Feelings, emotions, and describing things",
+    sort_order: 11,
+  },
+  {
+    name: "Daily Routine",
+    cefr_level: "A1",
+    description: "Everyday activities and routines",
+    sort_order: 12,
+  },
+  {
+    name: "Colors & Descriptions",
+    cefr_level: "A1",
+    description: "Colors and basic descriptive adjectives",
+    sort_order: 13,
+  },
+  {
+    name: "Places & Buildings",
+    cefr_level: "A1",
+    description: "Places in town and types of buildings",
+    sort_order: 14,
+  },
+  {
+    name: "Shopping & Money",
+    cefr_level: "A1",
+    description: "Shopping, prices, and money",
+    sort_order: 15,
+  },
+  {
+    name: "Communication",
+    cefr_level: "A1",
+    description: "Talking, writing, and communication",
+    sort_order: 16,
+  },
+  {
+    name: "Animals & Nature",
+    cefr_level: "A1",
+    description: "Common animals and natural objects",
+    sort_order: 17,
+  },
+  {
+    name: "Work & Business",
+    cefr_level: "A1",
+    description: "Jobs, workplaces, and business",
+    sort_order: 18,
+  },
+  {
+    name: "Grammar Words",
+    cefr_level: "A1",
+    description: "Basic prepositions, conjunctions, and function words",
+    sort_order: 19,
+  },
+];

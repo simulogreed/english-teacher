@@ -1,0 +1,47 @@
+[package]
+name = "english-teacher"
+version = "0.1.2"
+description = "Local-first desktop English tutor with an on-device LLM"
+authors = ["Anton"]
+license = "Apache-2.0"
+repository = "https://github.com/simulogreed/english-teacher"
+edition = "2021"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[lib]
+# The `_lib` suffix may seem redundant but it is necessary
+# to make the lib name unique and wouldn't conflict with the bin name.
+# This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
+name = "english_teacher_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dev-dependencies]
+# Для #[tokio::test] в модулях команд (stt.rs).
+tokio = { version = "1", features = ["rt", "macros"] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+# E2E: embedded WebDriver server для @wdio/tauri-service (provider 'embedded').
+# Зависимость безусловная (иначе release-сборка падает на неизвестном permission
+# в capabilities), но регистрируется ТОЛЬКО в debug-сборке — см. src/lib.rs.
+tauri-plugin-wdio-webdriver = "1"
+# E2E: execute-команды сервиса (get_window_states и др.), без него focus-хук
+# сервиса висит на 5с таймауте на каждой команде. Та же схема cfg(debug).
+tauri-plugin-wdio = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.37", features = ["bundled"] }
+
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }
+futures-util = "0.3"
+sha2 = "0.10"
+tokio = { version = "1", features = ["time", "process"] }
+base64 = "0.22"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+signal-hook = "0.3"

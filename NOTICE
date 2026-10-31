@@ -1,0 +1,31 @@
+english-teacher
+Copyright 2026 Anton
+
+This product includes software developed as part of the english-teacher project
+(https://github.com/simulogreed/english-teacher), licensed under the Apache
+License, Version 2.0.
+
+Third-party assets and data notices
+===================================
+
+llama.cpp (https://github.com/ggml-org/llama.cpp) — MIT License.
+  The `llama-server` sidecar binary is downloaded at build time by
+  `scripts/fetch-llama.mjs` and is not redistributed in this repository.
+
+sherpa-onnx (https://github.com/k2-fsa/sherpa-onnx) — Apache-2.0.
+  Speech-recognition binaries and models are downloaded at build time by
+  `scripts/fetch-stt.mjs` and are not redistributed in this repository.
+
+New General Service List (NGSL) — CC BY-SA 4.0
+  (https://www.newgeneralservicelist.com/).
+  `src/data/ngsl/` vendors a subset of the NGSL 1.2 for reader leveling;
+  see the attribution inside `src/data/ngsl/README.md`.
+
+Oxford 3000 / Oxford 5000 CEFR word lists — © Oxford University Press.
+  The reference PDFs are NOT redistributed with this repository. The level
+  word lists in `scripts/` (`A2.md`–`C2.md`) are plain word+part-of-speech
+  reference material derived from those lists for personal/educational use.
+
+langeek.co — vocabulary lesson data used to seed the local database during
+  development (`scripts/seed-vocab.mjs`). Scraped responses are cached locally
+  (`.seed-cache/`) and are not redistributed in this repository.

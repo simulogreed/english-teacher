@@ -1,0 +1,32 @@
+name: 💡 Feature request
+description: Suggest an idea for english-teacher
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+      description: What can't you do today, or what is painful?
+      placeholder: I'm learning for TOEFL and I wish …
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: What solution would you like?
+      description: Describe the behaviour you expect. Screenshots/mockups welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you've considered
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Preflight
+      options:
+        - label: I searched the existing issues — this is not a duplicate
+          required: true
+        - label: This fits the project's local-first, no-cloud philosophy
+          required: true

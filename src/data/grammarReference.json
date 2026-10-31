@@ -1,0 +1,505 @@
+{
+  "past-simple": {
+    "title": "Past Simple: законченное прошлое",
+    "subtitle": "Past Simple нужен, когда действие уже случилось и закончилось: вчера, в прошлом году, два дня назад. Это самое частое прошедшее время в английском, и устроено оно проще, чем кажется: одна форма для всех лиц, а вопросы и отрицания делает did. Разберёмся, где did действительно нужен, а где он только мешает.",
+    "ruleSummary": "Past Simple = законченное действие в прошлом. Утверждение: V2 (глагол + -ed или неправильная форма). Отрицание и вопрос: didn't / Did + начальная форма — одинаково для всех лиц и чисел.",
+    "rules": [
+      {
+        "label": "Утверждение: правильные глаголы",
+        "formula": "Subject + V2 (-ed) — для всех лиц и чисел",
+        "explanation": "Просто добавляем -ed к начальной форме: work → worked, visit → visited. Форма одна и та же для I, you, he, she, it, we, they — по лицам и числам глагол не меняется.",
+        "examples": [
+          {
+            "sentence": "We visited the museum yesterday.",
+            "translation": "Вчера мы посетили музей."
+          },
+          {
+            "sentence": "She worked late on Friday.",
+            "translation": "В пятницу она работала допоздна."
+          }
+        ],
+        "exceptions": [
+          {
+            "case": "Правописание -ed",
+            "detail": "Короткий гласный + согласная: согласная удваивается (stop → stopped). Согласная + y: y → ied (study → studied).",
+            "example": "The bus stopped at the gate."
+          }
+        ]
+      },
+      {
+        "label": "Утверждение: неправильные глаголы",
+        "formula": "Subject + V2 (неправильная форма)",
+        "explanation": "У неправильных глаголов своя вторая форма: go → went, eat → ate, see → saw. Она тоже одна для всех лиц и чисел: I went, she went, they went.",
+        "examples": [
+          {
+            "sentence": "They went to the airport early.",
+            "translation": "Они рано поехали в аэропорт."
+          },
+          {
+            "sentence": "I ate breakfast at the hotel.",
+            "translation": "Я позавтракал в отеле."
+          }
+        ],
+        "exceptions": [
+          {
+            "case": "Глагол be",
+            "detail": "У be две формы в Past Simple: was для I/he/she/it и were для you/we/they. Это единственный глагол, где лицо и число важны.",
+            "example": "They were at the airport. (НЕ: They was...)"
+          }
+        ]
+      },
+      {
+        "label": "Отрицание",
+        "formula": "Subject + didn't (did not) + начальная форма",
+        "explanation": "didn't ставится перед глаголом и забирает прошедшее время себе, поэтому смысловой глагол возвращается в начальную форму: didn't go, didn't see. Форма didn't одна и та же для всех лиц и чисел — и для he, и для they.",
+        "examples": [
+          {
+            "sentence": "He didn't call me yesterday.",
+            "translation": "Он не позвонил мне вчера."
+          },
+          {
+            "sentence": "They didn't come to the party.",
+            "translation": "Они не пришли на вечеринку."
+          }
+        ],
+        "exceptions": [
+          {
+            "case": "Отрицание с be",
+            "detail": "С be used didn't не используется: was not (wasn't) / were not (weren't).",
+            "example": "They weren't at home."
+          }
+        ]
+      },
+      {
+        "label": "Вопрос",
+        "formula": "Did + subject + начальная форма?",
+        "explanation": "Did выходит вперёд, подлежащее идёт после него, а глагол снова в начальной форме: Did you see...? Did she like...? Did не меняется ни для he, ни для they.",
+        "examples": [
+          {
+            "sentence": "Did you see the message?",
+            "translation": "Ты видел сообщение?"
+          },
+          {
+            "sentence": "Did she like the hotel?",
+            "translation": "Ей понравился отель?"
+          }
+        ],
+        "exceptions": [
+          {
+            "case": "Краткие ответы",
+            "detail": "Да/нет отвечаем через did/didn't: Yes, I did. / No, they didn't. Ответ «No, they didn't» — обычный и естественный; «No, they did not» тоже правильный, но формальнее.",
+            "example": "— Did they enjoy the trip? — No, they didn't."
+          }
+        ]
+      },
+      {
+        "label": "Did в утверждении: только эмфаза",
+        "formula": "Subject + did + начальная форма (did под ударением)",
+        "explanation": "Иногда did появляется в утверждении, чтобы подчеркнуть: «я правда это сделал», «она действительно позвонила». Это не обычное прошедшее, а усиление; в спокойной речи его не используют.",
+        "examples": [
+          {
+            "sentence": "I did send the email — honestly!",
+            "translation": "Я действительно отправил письмо — честно!"
+          },
+          {
+            "sentence": "She did call you, but you didn't answer.",
+            "translation": "Она правда тебе звонила, но ты не ответил."
+          }
+        ]
+      }
+    ],
+    "usageScenarios": [
+      {
+        "situation": "Законченное действие с точным временем",
+        "description": "yesterday, last week, in 2019, two days ago — действие закончилось, и время известно.",
+        "examples": [
+          {
+            "sentence": "I booked the room two days ago.",
+            "translation": "Я забронировал номер два дня назад."
+          }
+        ]
+      },
+      {
+        "situation": "Цепочка событий в прошлом",
+        "description": "События идут одно за другим: сначала одно, потом другое.",
+        "examples": [
+          {
+            "sentence": "He checked in, went through security and found his gate.",
+            "translation": "Он зарегистрировался на рейс, прошёл досмотр и нашёл свой выход."
+          }
+        ]
+      },
+      {
+        "situation": "Привычки в прошлом",
+        "description": "Повторяющиеся действия в прошлом: when I was a child, every summer. Здесь Past Simple близок по смыслу к used to.",
+        "examples": [
+          {
+            "sentence": "When I was a child, we visited my grandmother every summer.",
+            "translation": "В детстве мы каждое лето навещали бабушку."
+          }
+        ]
+      }
+    ],
+    "commonMistakes": [
+      {
+        "mistake": "They did play tennis yesterday.",
+        "correction": "They played tennis yesterday.",
+        "why": "В обычном утверждении did не нужен: прошедшее время уже показывает вторая форма (played). Did в утверждении — только эмфаза, когда хотят подчеркнуть «действительно сделали»."
+      },
+      {
+        "mistake": "We didn't went home.",
+        "correction": "We didn't go home.",
+        "why": "didn't уже сделал предложение прошедшим, поэтому после него только начальная форма: go, а не went. Два прошедших времени рядом не ставятся."
+      },
+      {
+        "mistake": "«Did» нужен только для множественного числа.",
+        "correction": "Did + начальная форма — для всех лиц и чисел: Did he call? Did they call?",
+        "why": "Did не связан с числом: он одинаков для he и they. С числом связан только be (was/were), но не did."
+      }
+    ],
+    "memoryHook": "Утверждение — сразу вторая форма: played, went. Вопрос и «нет» — did/didn't плюс голый глагол."
+  },
+  "polite-requests": {
+    "title": "Polite Requests: вежливые просьбы",
+    "subtitle": "Вежливая просьба — это когда мы не требуем, а спрашиваем: Can I have…? Could you…? May I…? В кафе, отеле и аэропорту без неё никуда. Запомните главное: после can, could и may идёт начальная форма глагола, без to.",
+    "ruleSummary": "Просьба = Can/Could/May + начальная форма. Could и May звучат вежливее, May — формально. «Can I have…?» — нормальная просьба в кафе и отеле. «I can't have…» — не просьба, а невозможность или запрет.",
+    "rules": [
+      {
+        "label": "Can I…? / Can you…? — нейтрально",
+        "formula": "Can + I/you + начальная форма (+ please)",
+        "explanation": "Can не меняется по лицам и числам, после него нет to: Can I have…? Can you help…? С please просьба звучит вежливо, без please — короче и разговорнее. В кафе и отеле «Can I have…?» — обычная формула.",
+        "examples": [
+          {
+            "sentence": "Can I have a table for two, please?",
+            "translation": "Можно столик на двоих, пожалуйста?"
+          },
+          {
+            "sentence": "Can you check if my room is ready?",
+            "translation": "Вы можете проверить, готов ли мой номер?"
+          }
+        ],
+        "exceptions": [
+          {
+            "case": "Can I have…? — просьба о вещи",
+            "detail": "Именно have, а не give me: так просят еду, меню, счёт, полотенце.",
+            "example": "Can I have the bill, please?"
+          }
+        ]
+      },
+      {
+        "label": "Could I…? / Could you…? — вежливее",
+        "formula": "Could + I/you + начальная форма (+ please)",
+        "explanation": "Could здесь не прошедшее время, а более мягкая форма: так просят у незнакомых, в отеле, в ресторане. Формы Could you и Could I звучат вежливее, чем Can you и Can I.",
+        "examples": [
+          {
+            "sentence": "Could I have an extra towel, please?",
+            "translation": "Можно мне ещё одно полотенце, пожалуйста?"
+          },
+          {
+            "sentence": "Could you tell me the Wi-Fi password?",
+            "translation": "Не могли бы вы сказать пароль от Wi-Fi?"
+          }
+        ],
+        "exceptions": []
+      },
+      {
+        "label": "May I…? — формально",
+        "formula": "May + I + начальная форма",
+        "explanation": "Форма May I — самый официальный вариант. Уместен в отеле, ресторане, на работе; в дружеской беседе звучит слишком торжественно. После may тоже начальная форма, без to.",
+        "examples": [
+          {
+            "sentence": "May I have the bill, please?",
+            "translation": "Можно мне счёт, пожалуйста?"
+          },
+          {
+            "sentence": "May I see the manager?",
+            "translation": "Можно мне увидеть менеджера?"
+          }
+        ],
+        "exceptions": [
+          {
+            "case": "May I…? или Can I…?",
+            "detail": "Оба правильны: May формальнее, Can нейтральнее. В кафе чаще скажут Could I…? или Can I…?",
+            "example": "May I come in?"
+          }
+        ]
+      },
+      {
+        "label": "I can't have… — это не просьба",
+        "formula": "can't / cannot + начальная форма",
+        "explanation": "can't (cannot) значит «не могу» или «нельзя»: это невозможность или запрет, а не вежливая просьба. Если хотите попросить, начинайте с Could I have…?, а не с I can't have…",
+        "examples": [
+          {
+            "sentence": "I can't have dairy — I'm allergic.",
+            "translation": "Я не могу есть молочное — у меня аллергия."
+          },
+          {
+            "sentence": "Guests can't have visitors after ten.",
+            "translation": "Гостям нельзя принимать посетителей после десяти."
+          }
+        ],
+        "exceptions": [
+          {
+            "case": "Запрет тоже can't",
+            "detail": "Запрет в отеле или кафе выражают через can't: You can't smoke here.",
+            "example": "You can't take drinks to the pool."
+          }
+        ]
+      }
+    ],
+    "usageScenarios": [
+      {
+        "situation": "В кафе",
+        "description": "Просим меню, воду, счёт; вежливо — обязательно с please.",
+        "examples": [
+          {
+            "sentence": "Could I have the menu, please?",
+            "translation": "Можно меню, пожалуйста?"
+          },
+          {
+            "sentence": "Can we have the bill, please?",
+            "translation": "Можно счёт, пожалуйста?"
+          }
+        ]
+      },
+      {
+        "situation": "В отеле",
+        "description": "Дополнительная кровать, полотенце, поздний выезд — всё через формы Could I и Could you.",
+        "examples": [
+          {
+            "sentence": "Could you send up an extra bed?",
+            "translation": "Не могли бы вы принести дополнительную кровать?"
+          },
+          {
+            "sentence": "Could I have a late checkout, please?",
+            "translation": "Можно поздний выезд, пожалуйста?"
+          }
+        ]
+      },
+      {
+        "situation": "Формально, на работе",
+        "description": "Формы May I и Could you — для официальных ситуаций и незнакомых людей.",
+        "examples": [
+          {
+            "sentence": "May I ask a question?",
+            "translation": "Можно задать вопрос?"
+          },
+          {
+            "sentence": "Could you send me the file, please?",
+            "translation": "Не могли бы вы прислать мне файл?"
+          }
+        ]
+      }
+    ],
+    "commonMistakes": [
+      {
+        "mistake": "«Polite request» — это «политический запрос».",
+        "correction": "polite request — вежливая просьба.",
+        "why": "polite значит «вежливый», request — «просьба». К политике эти слова отношения не имеют."
+      },
+      {
+        "mistake": "I can't have a towel. (когда просят полотенце)",
+        "correction": "Could I have a towel, please?",
+        "why": "I can't have… значит «я не могу иметь / мне нельзя» — это невозможность или запрет. Просьба начинается с Could I have…? или Can I have…?"
+      },
+      {
+        "mistake": "Нельзя говорить can go — только can go to the room.",
+        "correction": "can go — правильно; can go to the room — тоже правильно, но значит «пойти в комнату».",
+        "why": "После can идёт начальная форма глагола, to не обязателен. Предлог to зависит от смысла (куда именно), а не от can. В просьбе достаточно: Can I go now?"
+      }
+    ],
+    "memoryHook": "Can/Could/May + голый глагол, без to. Хочешь вежливее — добавь could и please."
+  },
+  "vocab-airport": {
+    "words": [
+      {
+        "word": "check-in",
+        "partOfSpeech": "noun",
+        "translation": "регистрация на рейс",
+        "example": "Check-in opens three hours before the flight."
+      },
+      {
+        "word": "boarding pass",
+        "partOfSpeech": "noun",
+        "translation": "посадочный талон",
+        "example": "I showed my boarding pass at the gate."
+      },
+      {
+        "word": "gate",
+        "partOfSpeech": "noun",
+        "translation": "выход на посадку (гейт)",
+        "example": "Our flight leaves from gate 12."
+      },
+      {
+        "word": "luggage",
+        "partOfSpeech": "noun",
+        "translation": "багаж",
+        "example": "My luggage was too heavy for the overhead bin."
+      },
+      {
+        "word": "delayed",
+        "partOfSpeech": "adjective",
+        "translation": "задержанный (о рейсе)",
+        "example": "Our flight was delayed by two hours."
+      },
+      {
+        "word": "aisle seat",
+        "partOfSpeech": "noun",
+        "translation": "место у прохода",
+        "example": "I asked for an aisle seat."
+      },
+      {
+        "word": "passport control",
+        "partOfSpeech": "noun",
+        "translation": "паспортный контроль",
+        "example": "We went through passport control in ten minutes."
+      },
+      {
+        "word": "departure",
+        "partOfSpeech": "noun",
+        "translation": "вылет, отправление",
+        "example": "The departure board shows a new time."
+      },
+      {
+        "word": "arrival",
+        "partOfSpeech": "noun",
+        "translation": "прилёт, прибытие",
+        "example": "The arrival time is shown on the screen."
+      },
+      {
+        "word": "carry-on",
+        "partOfSpeech": "noun",
+        "translation": "ручная кладь",
+        "example": "You can take one carry-on bag on board."
+      }
+    ]
+  },
+  "vocab-hotel": {
+    "words": [
+      {
+        "word": "reservation",
+        "partOfSpeech": "noun",
+        "translation": "бронирование, бронь",
+        "example": "I have a reservation for two nights."
+      },
+      {
+        "word": "reception",
+        "partOfSpeech": "noun",
+        "translation": "стойка регистрации, ресепшен",
+        "example": "Please leave your key at reception."
+      },
+      {
+        "word": "key card",
+        "partOfSpeech": "noun",
+        "translation": "ключ-карта",
+        "example": "The key card opens your room and the gym."
+      },
+      {
+        "word": "double room",
+        "partOfSpeech": "noun",
+        "translation": "двухместный номер",
+        "example": "We booked a double room with a balcony."
+      },
+      {
+        "word": "towel",
+        "partOfSpeech": "noun",
+        "translation": "полотенце",
+        "example": "Could I have an extra towel, please?"
+      },
+      {
+        "word": "housekeeping",
+        "partOfSpeech": "noun",
+        "translation": "служба уборки номеров",
+        "example": "Housekeeping cleans the rooms before noon."
+      },
+      {
+        "word": "checkout",
+        "partOfSpeech": "noun",
+        "translation": "выезд из отеля",
+        "example": "Checkout is at eleven in the morning."
+      },
+      {
+        "word": "complaint",
+        "partOfSpeech": "noun",
+        "translation": "жалоба",
+        "example": "I made a complaint about the noise."
+      },
+      {
+        "word": "extra bed",
+        "partOfSpeech": "noun",
+        "translation": "дополнительная кровать",
+        "example": "Could you put an extra bed in the room?"
+      },
+      {
+        "word": "Wi-Fi",
+        "partOfSpeech": "noun",
+        "translation": "беспроводной интернет (Wi-Fi)",
+        "example": "The Wi-Fi password is on the desk."
+      }
+    ]
+  },
+  "vocab-cafe": {
+    "words": [
+      {
+        "word": "menu",
+        "partOfSpeech": "noun",
+        "translation": "меню",
+        "example": "Could I see the menu, please?"
+      },
+      {
+        "word": "order",
+        "partOfSpeech": "verb",
+        "translation": "заказывать; заказ",
+        "example": "We'd like to order two coffees."
+      },
+      {
+        "word": "bill",
+        "partOfSpeech": "noun",
+        "translation": "счёт",
+        "example": "Could we have the bill, please?"
+      },
+      {
+        "word": "tip",
+        "partOfSpeech": "noun",
+        "translation": "чаевые",
+        "example": "We left a ten percent tip."
+      },
+      {
+        "word": "waiter",
+        "partOfSpeech": "noun",
+        "translation": "официант",
+        "example": "The waiter brought us some water."
+      },
+      {
+        "word": "vegetarian",
+        "partOfSpeech": "adjective",
+        "translation": "вегетарианский",
+        "example": "Do you have a vegetarian option?"
+      },
+      {
+        "word": "sparkling water",
+        "partOfSpeech": "noun",
+        "translation": "газированная вода",
+        "example": "She ordered sparkling water with lemon."
+      },
+      {
+        "word": "takeaway",
+        "partOfSpeech": "noun",
+        "translation": "еда на вынос",
+        "example": "We got a takeaway and ate in the park."
+      },
+      {
+        "word": "dessert",
+        "partOfSpeech": "noun",
+        "translation": "десерт",
+        "example": "The chocolate cake is my favourite dessert."
+      },
+      {
+        "word": "recommend",
+        "partOfSpeech": "verb",
+        "translation": "рекомендовать",
+        "example": "What would you recommend?"
+      }
+    ]
+  }
+}

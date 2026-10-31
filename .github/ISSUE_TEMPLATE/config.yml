@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 💬 Questions & discussions
+    url: https://github.com/simulogreed/english-teacher/discussions
+    about: Ask questions and share ideas in Discussions
+  - name: 🔒 Security reports
+    url: https://github.com/simulogreed/english-teacher/security/advisories/new
+    about: Please report vulnerabilities privately, not in issues

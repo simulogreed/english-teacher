@@ -1,0 +1,1 @@
+ALTER TABLE `roadmaps` ADD `cefr_level` text;

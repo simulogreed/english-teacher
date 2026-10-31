@@ -1,0 +1,631 @@
+{
+  "onboardingCompleted": true,
+  "name": "E2E Student",
+  "initials": "ES",
+  "gender": "unspecified",
+  "sinceDate": "October 2026",
+  "lessonsPerWeek": 3,
+  "streakDays": 0,
+  "streakRecord": 0,
+  "cefr": {
+    "current": "B1",
+    "target": "B2",
+    "progress": 0,
+    "completedTopics": 0,
+    "totalTopics": 17
+  },
+  "stats": {
+    "totalHours": 0,
+    "vocabularySize": 0,
+    "accuracy": 0,
+    "levelGrowth": "",
+    "growthPeriod": ""
+  },
+  "weeklyActivity": [
+    {
+      "date": "2026-10-17",
+      "label": "Sat",
+      "status": "future"
+    },
+    {
+      "date": "2026-10-18",
+      "label": "Sun",
+      "status": "future"
+    },
+    {
+      "date": "2026-10-19",
+      "label": "Mon",
+      "status": "future"
+    },
+    {
+      "date": "2026-10-20",
+      "label": "Tue",
+      "status": "future"
+    },
+    {
+      "date": "2026-10-21",
+      "label": "Wed",
+      "status": "future"
+    },
+    {
+      "date": "2026-10-22",
+      "label": "Thu",
+      "status": "future"
+    },
+    {
+      "date": "2026-10-23",
+      "label": "Fri",
+      "status": "today"
+    }
+  ],
+  "weeklyDone": 0,
+  "weeklyTotal": 7,
+  "goals": [
+    {
+      "name": "General English",
+      "description": "Общий уровень владения языком. Чтение, письмо, говорение, аудирование",
+      "iconBg": "#E1F5EE",
+      "iconColor": "#085041",
+      "icon": "book"
+    },
+    {
+      "name": "Conversational English",
+      "description": "Свободное общение на любые темы. Уверенность в разговоре с носителями",
+      "iconBg": "#E1F5EE",
+      "iconColor": "#085041",
+      "icon": "chat"
+    }
+  ],
+  "recommendations": [
+    {
+      "label": "Present Perfect: введение",
+      "promptText": "Дай упражнения на Present Perfect: введение для B1 level",
+      "icon": "arrow-right"
+    },
+    {
+      "label": "Present Perfect Continuous",
+      "promptText": "Дай упражнения на Present Perfect Continuous для B1 level",
+      "icon": "arrow-right"
+    },
+    {
+      "label": "Past Continuous",
+      "promptText": "Дай упражнения на Past Continuous для B1 level",
+      "icon": "arrow-right"
+    },
+    {
+      "label": "Used to",
+      "promptText": "Дай упражнения на Used to для B1 level",
+      "icon": "arrow-right"
+    }
+  ],
+  "grammarPath": [
+    {
+      "id": "a1",
+      "code": "A1",
+      "name": "Beginner",
+      "tagBg": "#E1F5EE",
+      "tagColor": "#085041",
+      "state": "done",
+      "done": 16,
+      "total": 16,
+      "topics": [
+        {
+          "name": "Глагол to be (Present Simple)",
+          "description": "Утвердительные, отрицательные и вопросительные формы: I am, you are, he is; краткие ответы Yes, I am / No, he isn't",
+          "status": "done",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Артикли a / an",
+          "description": "Неопределённый артикль с исчисляемыми существительными в единственном числе; выбор между a и an по звуку",
+          "status": "done",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Личные местоимения",
+          "description": "Субъектные формы: I, you, he, she, it, we, they",
+          "status": "done",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Притяжательные прилагательные",
+          "description": "my, your, his, her, its, our, their; отличие от притяжательных местоимений (вводится только форма прилагательного)",
+          "status": "done",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Present Simple",
+          "description": "Регулярные действия и факты; окончание -s/-es в 3-м лице; вспомогательный глагол do/does в вопросах и отрицаниях",
+          "status": "done",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Глагол have got",
+          "description": "Обозначение принадлежности и характеристик; have got / has got; вопросы и отрицания",
+          "status": "done",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Повелительное наклонение (Imperative)",
+          "description": "Команды и инструкции: Open your book. Don't run.",
+          "status": "done",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Present Continuous",
+          "description": "Действия, происходящие прямо сейчас; образование с am/is/are + -ing; сигнальные слова now, at the moment",
+          "status": "done",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Существительные: единственное и множественное число",
+          "description": "Правильное множественное с -s/-es; неправильные формы (man → men, child → children)",
+          "status": "done",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Указательные местоимения",
+          "description": "this / that / these / those; различие по близости и числу",
+          "status": "done",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Предлоги места",
+          "description": "in, on, at, under, next to, behind, in front of; базовое употребление для описания расположения предметов",
+          "status": "done",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Количественные слова: some / any",
+          "description": "some в утвердительных предложениях, any в вопросах и отрицаниях; только для введения понятия",
+          "status": "done",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Вопросительные слова",
+          "description": "what, who, where, when, how; построение простых вопросов без вспомогательного глагола и с ним",
+          "status": "done",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Конструкция there is / there are",
+          "description": "Описание наличия предметов; вопросы и отрицания; there was / there were вводится опционально",
+          "status": "done",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Прилагательные: базовое употребление",
+          "description": "Позиция перед существительным и после to be; нет степеней сравнения (только ознакомление)",
+          "status": "done",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Can / Can't",
+          "description": "Выражение способности и возможности; вопросы Can you…?; отличие от could не разбирается",
+          "status": "done",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        }
+      ]
+    },
+    {
+      "id": "a2",
+      "code": "A2",
+      "name": "Elementary",
+      "tagBg": "#EAF3DE",
+      "tagColor": "#27500A",
+      "state": "done",
+      "done": 18,
+      "total": 18,
+      "topics": [
+        {
+          "name": "Past Simple: правильные глаголы",
+          "description": "Образование с -ed; орфографические правила (stopped, tried); вопросы и отрицания с did",
+          "status": "done",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Past Simple: неправильные глаголы",
+          "description": "Базовый список неправильных глаголов (50–80 форм); употребление с маркерами yesterday, last week, ago",
+          "status": "done",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Глагол to be в Past Simple",
+          "description": "was / were; вопросы, отрицания, краткие ответы",
+          "status": "done",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Future: going to",
+          "description": "Планы и намерения; предсказания на основе видимых признаков; структура am/is/are + going to + инфинитив",
+          "status": "done",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Future: will",
+          "description": "Спонтанные решения, предложения, обещания; I'll, won't; на этом уровне — базовое разграничение с going to",
+          "status": "done",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Present Continuous для будущего",
+          "description": "Запланированные личные договорённости (I'm meeting Tom tonight); сопоставление с going to",
+          "status": "done",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Степени сравнения прилагательных",
+          "description": "-er / -est для коротких; more / most для длинных; неправильные (good → better → best)",
+          "status": "done",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Наречия частотности",
+          "description": "always, usually, often, sometimes, rarely, never; позиция в предложении; вопросы How often…?",
+          "status": "done",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Предлоги времени",
+          "description": "at (время), on (день), in (месяц, год, период); устойчивые выражения at night, in the morning, on Monday",
+          "status": "done",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Счисляемые и несчисляемые существительные",
+          "description": "Разграничение; употребление a/an только с исчисляемыми; some/any/much/many/a lot of",
+          "status": "done",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Притяжательный падеж ('s)",
+          "description": "John's car, the children's room; отличие от of для неодушевлённых предметов",
+          "status": "done",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Объектные местоимения",
+          "description": "me, you, him, her, it, us, them; позиция после глагола и предлога",
+          "status": "done",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Модальные глаголы: must / mustn't / don't have to",
+          "description": "Обязательность и запрет; разграничение mustn't (запрет) и don't have to (отсутствие необходимости)",
+          "status": "done",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Модальные глаголы: should / shouldn't",
+          "description": "Совет и рекомендация; I think you should…",
+          "status": "done",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Вопросительные конструкции с предлогами",
+          "description": "Who are you talking to? What are you looking for?",
+          "status": "done",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Союзы: and, but, because, so, or",
+          "description": "Соединение простых предложений; базовая сложносочинённая связь",
+          "status": "done",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Конструкция would like",
+          "description": "Вежливые просьбы и предложения; I'd like…, Would you like…?; отличие от like + -ing",
+          "status": "done",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Предлоги движения",
+          "description": "to, into, out of, through, past, along, across; употребление с глаголами движения",
+          "status": "done",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        }
+      ]
+    },
+    {
+      "id": "b1",
+      "code": "B1",
+      "name": "Intermediate",
+      "tagBg": "#E6F1FB",
+      "tagColor": "#0C447C",
+      "state": "current",
+      "done": 0,
+      "total": 17,
+      "topics": [
+        {
+          "name": "Present Perfect: введение",
+          "description": "Связь прошлого с настоящим; have/has + V3; маркеры ever, never, just, already, yet; отличие от Past Simple (действие vs. время)",
+          "status": "none",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Present Perfect Continuous",
+          "description": "Действие, начавшееся в прошлом и продолжающееся сейчас; маркеры for, since, how long; акцент на длительности процесса",
+          "status": "none",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Past Continuous",
+          "description": "Действие в процессе в прошлый момент; прерванное действие (was reading when…); фоновые действия в нарративе",
+          "status": "none",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Used to",
+          "description": "Прошлые привычки и состояния, которых нет сейчас; отличие от would для привычек (вводится разграничение)",
+          "status": "none",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Первый условный тип (First Conditional)",
+          "description": "Реальные условия в будущем; If + Present Simple, will + инфинитив; вариации с unless, as long as",
+          "status": "none",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Второй условный тип (Second Conditional)",
+          "description": "Гипотетические / маловероятные ситуации; If + Past Simple, would + инфинитив; I wish + Past Simple",
+          "status": "none",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Пассивный залог: Present и Past Simple",
+          "description": "is/are made, was/were built; когда использовать пассив; опускание агента",
+          "status": "none",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Инфинитив и герундий (базовое разграничение)",
+          "description": "Глаголы с -ing (enjoy, finish, avoid) и с инфинитивом (want, decide, hope); глаголы с двумя формами без изменения смысла (like doing / to do)",
+          "status": "none",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Модальные глаголы: could, might, may",
+          "description": "Возможность и вероятность в настоящем/будущем; степень уверенности; сопоставление might vs. may vs. could",
+          "status": "none",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Модальные глаголы: must / can't (дедукция)",
+          "description": "Логический вывод о настоящем: He must be tired. She can't be serious.",
+          "status": "none",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Относительные придаточные: defining",
+          "description": "who, which, that, where, when, whose; необходимые определения без запятых; возможность опустить that/which/who",
+          "status": "none",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Косвенная речь: утверждения",
+          "description": "Сдвиг времён (is → was, will → would); смена местоимений и наречий места/времени",
+          "status": "none",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Косвенная речь: вопросы и команды",
+          "description": "Косвенные вопросы (He asked where I lived); косвенные приказы (She told me to stop)",
+          "status": "none",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Наречия и прилагательные: сравнение",
+          "description": "as…as, not as…as; конструкции much/far/a bit + сравнительная степень; the + превосходная",
+          "status": "none",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Артикли: продвинутое употребление",
+          "description": "Определённый артикль с уникальными объектами, географическими названиями, обобщениями; нулевой артикль",
+          "status": "none",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Предложения с -ing формой (причастные конструкции — введение)",
+          "description": "Feeling tired, he went to bed; замена придаточных времени и причины",
+          "status": "none",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        },
+        {
+          "name": "Связующие слова и дискурсивные маркеры",
+          "description": "however, although, despite, in spite of, therefore, as a result; оформление логической связи в тексте",
+          "status": "none",
+          "comment": "",
+          "strong": [],
+          "weak": [],
+          "tip": []
+        }
+      ]
+    },
+    {
+      "id": "b2",
+      "code": "B2",
+      "name": "Upper-Intermediate",
+      "tagBg": "#EEEDFE",
+      "tagColor": "#3C3489",
+      "state": "upcoming",
+      "done": 0,
+      "total": 18,
+      "topics": []
+    },
+    {
+      "id": "c1",
+      "code": "C1",
+      "name": "Advanced",
+      "tagBg": "#FAECE7",
+      "tagColor": "#4A1B0C",
+      "state": "upcoming",
+      "done": 0,
+      "total": 13,
+      "topics": []
+    },
+    {
+      "id": "c2",
+      "code": "C2",
+      "name": "Mastery",
+      "tagBg": "#EDE7F0",
+      "tagColor": "#4A148C",
+      "state": "upcoming",
+      "done": 0,
+      "total": 9,
+      "topics": []
+    }
+  ]
+}
