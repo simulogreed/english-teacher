@@ -109,35 +109,33 @@ export function QuizCard({
             </span>
             {retryCount > 0 && <span className="text-[#aaa]"> (попытка {retryCount + 1})</span>}
           </div>
-          {isPassed ? (
-            // Кнопка только у активного квиза: историческая карточка показывает
-            // результат без действий (как и проваленная), иначе «Продолжить»
-            // на старом квизе мог бы продвинуть текущий юнит плана.
-            isActiveQuiz && (
-              <button
-                onClick={() => {
-                  // Активный квиз roadmap-юнита: «Продолжить» = следующий юнит.
-                  if (onContinueLesson) onContinueLesson();
-                  else onComplete();
-                }}
-                className="bg-[#1a1a1a] text-white border-none rounded-lg py-2 px-4 text-[13px] cursor-pointer font-[inherit]"
-              >
-                Продолжить →
-              </button>
-            )
-          ) : (
-            // Перезапуск — только для активного квиза: он сбрасывает прогресс
-            // именно этого квиза. Для исторической карточки (другой, уже
-            // завершённый квиз) кнопки нет — там показывается только результат.
-            isActiveQuiz && (
-              <button
-                onClick={onRetry}
-                className="bg-[#1a1a1a] text-white border-none rounded-lg py-2 px-4 text-[13px] cursor-pointer font-[inherit]"
-              >
-                Пройти заново
-              </button>
-            )
-          )}
+          {isPassed
+            ? // Кнопка только у активного квиза: историческая карточка показывает
+              // результат без действий (как и проваленная), иначе «Продолжить»
+              // на старом квизе мог бы продвинуть текущий юнит плана.
+              isActiveQuiz && (
+                <button
+                  onClick={() => {
+                    // Активный квиз roadmap-юнита: «Продолжить» = следующий юнит.
+                    if (onContinueLesson) onContinueLesson();
+                    else onComplete();
+                  }}
+                  className="bg-[#1a1a1a] text-white border-none rounded-lg py-2 px-4 text-[13px] cursor-pointer font-[inherit]"
+                >
+                  Продолжить →
+                </button>
+              )
+            : // Перезапуск — только для активного квиза: он сбрасывает прогресс
+              // именно этого квиза. Для исторической карточки (другой, уже
+              // завершённый квиз) кнопки нет — там показывается только результат.
+              isActiveQuiz && (
+                <button
+                  onClick={onRetry}
+                  className="bg-[#1a1a1a] text-white border-none rounded-lg py-2 px-4 text-[13px] cursor-pointer font-[inherit]"
+                >
+                  Пройти заново
+                </button>
+              )}
         </div>
       </div>
     );

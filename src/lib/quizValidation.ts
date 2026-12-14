@@ -227,9 +227,7 @@ function isTautology(question: string, correctOption: string): boolean {
  * корректное англоязычное задание с русским исходником.
  */
 function isQuestionInRussian(text: string): boolean {
-  const stripped = text
-    .replace(/['"«“‘][^'"»”’]*['"»”’]/g, " ")
-    .replace(/"[^"]*"/g, " ");
+  const stripped = text.replace(/['"«“‘][^'"»”’]*['"»”’]/g, " ").replace(/"[^"]*"/g, " ");
   const ruChars = (stripped.match(/[А-Яа-яЁё]/g) || []).length;
   const enChars = (stripped.match(/[A-Za-z]/g) || []).length;
   return ruChars > enChars && ruChars > 5;
@@ -300,10 +298,7 @@ function optionCore(option: string): string {
  * Второй вариант тоже верен: его ядро совпадает с ядром правильного ответа.
  * Возвращает текст такого дистрактора.
  */
-export function findAmbiguousOption(
-  options: string[],
-  correctIndex: number,
-): string | undefined {
+export function findAmbiguousOption(options: string[], correctIndex: number): string | undefined {
   const correct = options[correctIndex];
   if (typeof correct !== "string") return undefined;
   const correctCore = optionCore(correct);
@@ -436,9 +431,7 @@ function jaccard(a: string[], b: string[]): number {
 }
 
 function quotedSpans(text: string): string[] {
-  return [...text.matchAll(/['"«“]([^'"»”]{2,})['"»”]/gu)].map((match) =>
-    normalizeText(match[1]),
-  );
+  return [...text.matchAll(/['"«“]([^'"»”]{2,})['"»”]/gu)].map((match) => normalizeText(match[1]));
 }
 
 interface AcceptedQuestionLike {
@@ -666,9 +659,7 @@ function validateQuestion(
   if (options.length !== 4) return "не 4 варианта";
 
   // F6: strip double-letter prefixes before comparison
-  const cleanedOptions = options.map((o) =>
-    typeof o === "string" ? stripLeadingLetter(o) : "",
-  );
+  const cleanedOptions = options.map((o) => (typeof o === "string" ? stripLeadingLetter(o) : ""));
 
   const normalizedOptions = cleanedOptions.map((option) => normalizeText(option));
   if (normalizedOptions.some((option) => !option)) return "пустой вариант";
@@ -738,7 +729,12 @@ function validateQuestion(
   const scopeIssue = quizScopeIssue(text, correctOption, scope?.material);
   if (scopeIssue) return scopeIssue;
 
-  const phraseIssue = practicalPhraseIssue(text, cleanedOptions, question.correctIndex, scope?.keyPhrases);
+  const phraseIssue = practicalPhraseIssue(
+    text,
+    cleanedOptions,
+    question.correctIndex,
+    scope?.keyPhrases,
+  );
   if (phraseIssue) return phraseIssue;
 
   const normalizedQuestion = normalizeText(text);

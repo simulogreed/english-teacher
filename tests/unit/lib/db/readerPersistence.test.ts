@@ -200,9 +200,7 @@ describe("AC-F2-1: книга читается обратно без потер�
       omittedMasteredTopics: 0,
       hasProfile: true,
     };
-    const readerId = await createReaderDb(
-      readerInput({ plan: { ...PLAN, learningFocus } }),
-    );
+    const readerId = await createReaderDb(readerInput({ plan: { ...PLAN, learningFocus } }));
     const loaded = await fetchReaderDb(readerId);
     expect(loaded!.reader.plan.learningFocus).toEqual(learningFocus);
   });

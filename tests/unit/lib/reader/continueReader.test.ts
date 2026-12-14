@@ -125,7 +125,10 @@ describe("selectReaderForContinuation", () => {
       makeLibraryItem({ id: "newer", status: "completed", currentChapter: 3 }),
       makeLibraryItem({ id: "older", currentChapter: 2 }),
     ]);
-    db.fetchReaderDb.mockResolvedValue({ ...makeContent(), reader: { ...makeContent().reader, id: "older" } });
+    db.fetchReaderDb.mockResolvedValue({
+      ...makeContent(),
+      reader: { ...makeContent().reader, id: "older" },
+    });
 
     const content = await selectReaderForContinuation({});
 
@@ -206,9 +209,7 @@ describe("selectReaderForContinuation", () => {
   });
 
   it("название не нашлось — ошибка book_not_found", async () => {
-    db.fetchReaderLibraryDb.mockResolvedValue([
-      makeLibraryItem({ title: "The Detective Cat" }),
-    ]);
+    db.fetchReaderLibraryDb.mockResolvedValue([makeLibraryItem({ title: "The Detective Cat" })]);
     await expect(selectReaderForContinuation({ title: "Space" })).rejects.toMatchObject({
       code: "book_not_found",
     });
@@ -246,9 +247,7 @@ describe("continueReaderBook", () => {
   });
 
   it("последняя глава книги помечает книгу completed", async () => {
-    db.fetchReaderDb.mockResolvedValue(
-      makeContent({ currentChapter: 2, chapterCount: 3 }),
-    );
+    db.fetchReaderDb.mockResolvedValue(makeContent({ currentChapter: 2, chapterCount: 3 }));
     generateChapterMock.mockResolvedValue({ ...NEW_CHAPTER, number: 3 });
     db.updateReaderProgressDb.mockResolvedValue(3);
 
@@ -268,12 +267,10 @@ describe("continueReaderBook", () => {
     db.appendReaderChapterDb.mockResolvedValue(false);
     // Первое чтение (выбор книги) — ещё глава 1; второе (после конфликта
     // записи) — параллельный запрос уже сохранил главу 2 и сдвинул прогресс.
-    db.fetchReaderDb
-      .mockResolvedValueOnce(makeContent({ currentChapter: 1 }))
-      .mockResolvedValue({
-        ...makeContent({ currentChapter: 2 }),
-        chapters: [makeChapter(1), makeChapter(2)],
-      });
+    db.fetchReaderDb.mockResolvedValueOnce(makeContent({ currentChapter: 1 })).mockResolvedValue({
+      ...makeContent({ currentChapter: 2 }),
+      chapters: [makeChapter(1), makeChapter(2)],
+    });
 
     const result = await continueReaderBook({});
 

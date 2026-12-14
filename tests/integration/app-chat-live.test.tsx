@@ -541,10 +541,9 @@ describe.runIf(LIVE && HAS_LLM)("приложение + живая локаль�
     ).toBeGreaterThan(0);
 
     // 2. Панель плана видна и показывает цель + юниты.
-    await waitFor(
-      () => expect(screen.getAllByText("Учебный план").length).toBeGreaterThan(0),
-      { timeout: 15_000 },
-    );
+    await waitFor(() => expect(screen.getAllByText("Учебный план").length).toBeGreaterThan(0), {
+      timeout: 15_000,
+    });
     expect(screen.getAllByText(/Цель/).length).toBeGreaterThan(0);
 
     // 3. Авто-старт первого юнита: intro приходит без действий пользователя.

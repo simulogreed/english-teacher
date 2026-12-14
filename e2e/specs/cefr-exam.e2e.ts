@@ -47,7 +47,11 @@ const READING_PANE = '[data-testid="reading-question-pane"]';
 const LISTENING_QUESTION = '[data-testid="listening-question"]';
 
 /** Нормализация текста кнопки: обычные и неразрывные пробелы → один пробел. */
-const norm = (s: string) => (s ?? "").replace(/[  ]/g, " ").replace(/\s+/g, " ").trim();
+const norm = (s: string) =>
+  (s ?? "")
+    .replace(/[\u00A0\u202F]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 
 interface Screen {
   header: string;
@@ -74,7 +78,12 @@ async function snap(): Promise<Screen> {
     const qIdx = body.indexOf("QUESTION ");
     const question = qIdx >= 0 ? body.slice(qIdx, qIdx + 300).replace(/\s+/g, " ") : "";
     const buttons = Array.from(document.querySelectorAll("button"))
-      .map((b) => (b.innerText ?? "").replace(/[  ]/g, " ").replace(/\s+/g, " ").trim())
+      .map((b) =>
+        (b.innerText ?? "")
+          .replace(/[\u00A0\u202F]/g, " ")
+          .replace(/\s+/g, " ")
+          .trim(),
+      )
       .filter((t) => t.length > 0);
     return { header, timer, passage, question, buttons, body };
   });
@@ -84,7 +93,11 @@ async function snap(): Promise<Screen> {
 async function clickButton(text: string, exact = true): Promise<boolean> {
   return browser.execute(
     (t: string, ex: boolean) => {
-      const norm = (s: string) => (s ?? "").replace(/[  ]/g, " ").replace(/\s+/g, " ").trim();
+      const norm = (s: string) =>
+        (s ?? "")
+          .replace(/[\u00A0\u202F]/g, " ")
+          .replace(/\s+/g, " ")
+          .trim();
       const btns = Array.from(document.querySelectorAll("button"));
       const b = btns.find((x) => (ex ? norm(x.innerText) === t : norm(x.innerText).includes(t)));
       if (!b) return false;

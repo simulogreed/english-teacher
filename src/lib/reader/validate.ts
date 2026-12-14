@@ -13,13 +13,7 @@ import { getLevelProfile, getTopNWords, type ReaderLevel } from "./level";
 import { lemmatize, tokenize } from "./lemmatize";
 
 export type ReaderViolationCode =
-  | "coverage"
-  | "newWords"
-  | "sentenceLength"
-  | "evidence"
-  | "glossary"
-  | "carryOver"
-  | "volume";
+  "coverage" | "newWords" | "sentenceLength" | "evidence" | "glossary" | "carryOver" | "volume";
 
 export interface ReaderViolation {
   code: ReaderViolationCode;
@@ -272,9 +266,7 @@ export function checkGlossary(
     seen.add(key);
 
     const isPresent =
-      parts.length === 1
-        ? lemmaSet.has(parts[0])
-        : lemmaSequence.includes(` ${parts.join(" ")} `);
+      parts.length === 1 ? lemmaSet.has(parts[0]) : lemmaSequence.includes(` ${parts.join(" ")} `);
     if (!isPresent) {
       missingInText.push(word);
       continue;
@@ -467,9 +459,7 @@ export function validateReaderChapter(input: ReaderChapterInput): ReaderChapterV
     const reasons = [
       glossary.missingInText.length > 0 ? `нет в тексте: ${glossary.missingInText.join(", ")}` : "",
       glossary.knownWords.length > 0 ? `известные слова: ${glossary.knownWords.join(", ")}` : "",
-      glossary.notRepeated.length > 0
-        ? `не повторены: ${glossary.notRepeated.join(", ")}`
-        : "",
+      glossary.notRepeated.length > 0 ? `не повторены: ${glossary.notRepeated.join(", ")}` : "",
       glossary.duplicates.length > 0 ? `дубли: ${glossary.duplicates.join(", ")}` : "",
     ].filter(Boolean);
     violations.push({

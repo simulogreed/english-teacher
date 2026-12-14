@@ -183,7 +183,11 @@ export function detectGrammarFeatures(text: string): Set<GrammarFeature> {
   if (/\b(?:am|is|are)\b/u.test(value)) found.add("be_present");
   if (/\b(?:am|is|are|was|were)\s+going\s+to\b/u.test(value)) found.add("going_to");
   if (/\bwill\s+(?:not\s+)?[a-z]+\b/u.test(value)) found.add("future_will");
-  if (/\b(?:is|are|was|were|been|be|being)\s+(?:not\s+)?[a-z]+(?:ed|en|wn|ne)\b\s+(?:by|with|in)\b/u.test(value)) {
+  if (
+    /\b(?:is|are|was|were|been|be|being)\s+(?:not\s+)?[a-z]+(?:ed|en|wn|ne)\b\s+(?:by|with|in)\b/u.test(
+      value,
+    )
+  ) {
     found.add("passive");
   }
   if (/\b(?:can|could|may|might|must|should|shall|ought)\b/u.test(value)) found.add("modal");

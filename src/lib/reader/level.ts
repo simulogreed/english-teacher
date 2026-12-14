@@ -225,7 +225,9 @@ export function normalizeReaderLevel(value?: string | null): ReaderLevel | undef
 }
 
 /** Соседние уровни в порядке CEFR — для допуска ±1 к профилю. */
-const LEVEL_INDEX = new Map<ReaderLevel, number>(READER_LEVELS.map((level, index) => [level, index]));
+const LEVEL_INDEX = new Map<ReaderLevel, number>(
+  READER_LEVELS.map((level, index) => [level, index]),
+);
 
 export function readerLevelDistance(a: ReaderLevel, b: ReaderLevel): number {
   return Math.abs((LEVEL_INDEX.get(a) ?? 0) - (LEVEL_INDEX.get(b) ?? 0));
@@ -280,9 +282,8 @@ export function resolveReaderLevel({
     }
     const profileIndex = LEVEL_INDEX.get(profile) ?? 0;
     const step = (LEVEL_INDEX.get(requestedLevel) ?? profileIndex) > profileIndex ? 1 : -1;
-    const clamped = READER_LEVELS[
-      Math.min(READER_LEVELS.length - 1, Math.max(0, profileIndex + step))
-    ];
+    const clamped =
+      READER_LEVELS[Math.min(READER_LEVELS.length - 1, Math.max(0, profileIndex + step))];
     return {
       level: clamped,
       requestedLevel,

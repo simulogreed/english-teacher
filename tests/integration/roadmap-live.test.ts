@@ -34,7 +34,11 @@ type Part = { type: string; text?: string; output?: Record<string, unknown> };
 type ExecuteFn = (args: unknown, options: unknown) => unknown;
 
 /** Вызов инструмента: generator (уроки) или promise (roadmap). */
-async function runTool(tools: Record<string, unknown>, name: string, args: unknown): Promise<Part[]> {
+async function runTool(
+  tools: Record<string, unknown>,
+  name: string,
+  args: unknown,
+): Promise<Part[]> {
   const execute = (tools[name] as { execute: ExecuteFn }).execute;
   const result = execute(args, { toolCallId: "live", messages: [] });
   if (result && typeof (result as AsyncGenerator<Part>)[Symbol.asyncIterator] === "function") {
@@ -52,9 +56,7 @@ async function runTool(tools: Record<string, unknown>, name: string, args: unkno
 }
 
 function findPart(parts: Part[], type: string): Record<string, any> | undefined {
-  return parts.find((part) => part.type === type)?.output as
-    | Record<string, any>
-    | undefined;
+  return parts.find((part) => part.type === type)?.output as Record<string, any> | undefined;
 }
 
 /** Текст материала юнита для сверки scope квиза (как в tools.ts). */
@@ -87,186 +89,175 @@ function scopeMaterial(grammar: Record<string, any>): string {
 const CYRILLIC_RE = /[А-Яа-яЁё]/;
 
 describe.runIf(live)("roadmap: живая локальная LLM", () => {
-  it(
-    "createRoadmap: план 5–8 юнитов, intro первым, CEFR из профиля, практика в приоритете",
-    async () => {
-      const tools = makeChoreographerTools("local", undefined, () => profile);
-      const parts = await runTool(tools, "createRoadmap", {
-        goal: "improve travel skills for B1",
-        level: "intermediate",
-      });
-      const output = findPart(parts, "result");
-      expect(output, `createRoadmap вернул текст: ${JSON.stringify(parts)}`).toBeTruthy();
-      expect(output._tool).toBe("generateRoadmap");
+  it("createRoadmap: план 5–8 юнитов, intro первым, CEFR из профиля, практика в приоритете", async () => {
+    const tools = makeChoreographerTools("local", undefined, () => profile);
+    const parts = await runTool(tools, "createRoadmap", {
+      goal: "improve travel skills for B1",
+      level: "intermediate",
+    });
+    const output = findPart(parts, "result");
+    expect(output, `createRoadmap вернул текст: ${JSON.stringify(parts)}`).toBeTruthy();
+    expect(output._tool).toBe("generateRoadmap");
 
-      const units = output.units as Array<{
-        type: string;
-        lessonKind?: string;
-        title: string;
-        description: string;
-        suggestedTopics: string[];
-      }>;
-      expect(units.length).toBeGreaterThanOrEqual(5);
-      expect(units.length).toBeLessThanOrEqual(8);
-      expect(units[0].type).toBe("intro");
-      expect(units.some((unit) => unit.type === "test")).toBe(false);
-      expect(output.cefrLevel).toBe("B2");
+    const units = output.units as Array<{
+      type: string;
+      lessonKind?: string;
+      title: string;
+      description: string;
+      suggestedTopics: string[];
+    }>;
+    expect(units.length).toBeGreaterThanOrEqual(5);
+    expect(units.length).toBeLessThanOrEqual(8);
+    expect(units[0].type).toBe("intro");
+    expect(units.some((unit) => unit.type === "test")).toBe(false);
+    expect(output.cefrLevel).toBe("B2");
 
-      const lessons = units.filter((unit) => unit.type === "lesson");
-      const practical = lessons.filter((unit) => unit.lessonKind === "practical");
-      const grammar = lessons.filter((unit) => unit.lessonKind === "grammar");
-      expect(practical.length, "нужен хотя бы один практический юнит").toBeGreaterThan(0);
-      expect(grammar.length, "грамматика не должна занимать больше половины").toBeLessThanOrEqual(
-        Math.floor(lessons.length / 2),
-      );
-      // Практический юнит обязан быть про ситуацию, а не про «грамматику вообще».
-      expect(
-        practical.some((unit) => /airport|hotel|ticket|cafe|restaurant|direction|travel/i.test(
+    const lessons = units.filter((unit) => unit.type === "lesson");
+    const practical = lessons.filter((unit) => unit.lessonKind === "practical");
+    const grammar = lessons.filter((unit) => unit.lessonKind === "grammar");
+    expect(practical.length, "нужен хотя бы один практический юнит").toBeGreaterThan(0);
+    expect(grammar.length, "грамматика не должна занимать больше половины").toBeLessThanOrEqual(
+      Math.floor(lessons.length / 2),
+    );
+    // Практический юнит обязан быть про ситуацию, а не про «грамматику вообще».
+    expect(
+      practical.some((unit) =>
+        /airport|hotel|ticket|cafe|restaurant|direction|travel/i.test(
           `${unit.title} ${unit.description} ${unit.suggestedTopics.join(" ")}`,
-        )),
-      ).toBe(true);
-    },
-    240_000,
-  );
+        ),
+      ),
+    ).toBe(true);
+  }, 240_000);
 
-  it(
-    "startLesson (грамматический юнит): полный материал и квиз строго по юниту",
-    async () => {
-      const tools = makeChoreographerTools("local", undefined, () => profile, undefined, {
-        title: "Формы и структура: Present Perfect Simple vs. Continuous",
-        description:
-          "Разбираем, как образуется «Present Perfect Simple vs. Continuous»: основные формы, порядок слов и опорные примеры.",
-        suggestedTopics: ["Present Perfect Simple vs. Continuous"],
-        type: "lesson",
-        lessonKind: "grammar",
-      });
+  it("startLesson (грамматический юнит): полный материал и квиз строго по юниту", async () => {
+    const tools = makeChoreographerTools("local", undefined, () => profile, undefined, {
+      title: "Формы и структура: Present Perfect Simple vs. Continuous",
+      description:
+        "Разбираем, как образуется «Present Perfect Simple vs. Continuous»: основные формы, порядок слов и опорные примеры.",
+      suggestedTopics: ["Present Perfect Simple vs. Continuous"],
+      type: "lesson",
+      lessonKind: "grammar",
+    });
 
-      const parts = await runTool(tools, "startLesson", {
-        topic: "Present Perfect Simple vs. Continuous",
-        level: "B2",
-        unitDescription:
-          "Разбираем, как образуется «Present Perfect Simple vs. Continuous»: основные формы, порядок слов и опорные примеры.",
-      });
+    const parts = await runTool(tools, "startLesson", {
+      topic: "Present Perfect Simple vs. Continuous",
+      level: "B2",
+      unitDescription:
+        "Разбираем, как образуется «Present Perfect Simple vs. Continuous»: основные формы, порядок слов и опорные примеры.",
+    });
 
-      const grammar = findPart(parts, "tool-generateGrammarLesson");
-      expect(grammar, "карточка грамматики не пришла").toBeTruthy();
-      expect(CYRILLIC_RE.test(grammar.ruleSummary)).toBe(true);
-      expect(grammar.rules.length).toBeGreaterThanOrEqual(3);
-      expect(grammar.usageScenarios.length).toBeGreaterThanOrEqual(2);
-      expect(grammar.memoryHook?.trim().length).toBeGreaterThan(5);
+    const grammar = findPart(parts, "tool-generateGrammarLesson");
+    expect(grammar, "карточка грамматики не пришла").toBeTruthy();
+    expect(CYRILLIC_RE.test(grammar.ruleSummary)).toBe(true);
+    expect(grammar.rules.length).toBeGreaterThanOrEqual(3);
+    expect(grammar.usageScenarios.length).toBeGreaterThanOrEqual(2);
+    expect(grammar.memoryHook?.trim().length).toBeGreaterThan(5);
 
-      // Формулы — грамматическая нотация (английская), а не русская проза;
-      // примеры — полные, с русским переводом.
-      for (const rule of grammar.rules) {
-        expect(rule.formula.trim().length).toBeGreaterThan(2);
-        expect(/[A-Za-z]/.test(rule.formula), `формула без английской нотации: ${rule.formula}`).toBe(
-          true,
-        );
-        expect(
-          formulaLooksLikeProse(rule.formula),
-          `формула-проза вместо нотации: ${rule.formula}`,
-        ).toBe(false);
-        expect(rule.examples.length).toBeGreaterThanOrEqual(1);
-        for (const example of rule.examples) {
-          expect(example.sentence.trim()).toMatch(/[.!?»"']$/u);
-          expect(example.sentence.length).toBeLessThan(240);
-          expect(CYRILLIC_RE.test(example.translation)).toBe(true);
-        }
-      }
-
-      // Квиз: 8–10 вопросов, по 4 разных варианта, объяснения по-русски.
-      const quiz = findPart(parts, "tool-generateQuiz");
-      expect(quiz, "квиз не пришёл — виджет отработки отсутствует").toBeTruthy();
-      const questions = quiz.questions as Array<{
-        question: string;
-        options: string[];
-        correctIndex: number;
-        explanation: string;
-      }>;
-      expect(questions.length).toBeGreaterThanOrEqual(8);
-      for (const question of questions) {
-        expect(new Set(question.options).size).toBe(4);
-        expect(question.options[question.correctIndex]).toBeTruthy();
-        expect(CYRILLIC_RE.test(question.explanation)).toBe(true);
-        expect(question.explanation).not.toMatch(/^Правильный ответ\s*[—:]/iu);
-      }
-
-      // Повторная проверка независимым гейтом: квиз тренирует только юнит.
-      const recheck = sanitizeQuizQuestions(questions, {
-        material: scopeMaterial(grammar),
-      });
+    // Формулы — грамматическая нотация (английская), а не русская проза;
+    // примеры — полные, с русским переводом.
+    for (const rule of grammar.rules) {
+      expect(rule.formula.trim().length).toBeGreaterThan(2);
+      expect(/[A-Za-z]/.test(rule.formula), `формула без английской нотации: ${rule.formula}`).toBe(
+        true,
+      );
       expect(
-        recheck.questions.length,
-        `гейт отбраковал вопросы живого квиза: ${JSON.stringify(recheck.rejected)}`,
-      ).toBeGreaterThanOrEqual(8);
-
-      // Ни один вопрос не уходит в другую грамматику.
-      const materialFeatures = detectGrammarFeatures(scopeMaterial(grammar));
-      for (const question of recheck.questions) {
-        expect(question.question.trim().length).toBeGreaterThan(3);
-        expect(question.options[question.correctIndex].trim().length).toBeGreaterThan(0);
-        expect(materialFeatures.size).toBeGreaterThan(0);
+        formulaLooksLikeProse(rule.formula),
+        `формула-проза вместо нотации: ${rule.formula}`,
+      ).toBe(false);
+      expect(rule.examples.length).toBeGreaterThanOrEqual(1);
+      for (const example of rule.examples) {
+        expect(example.sentence.trim()).toMatch(/[.!?»"']$/u);
+        expect(example.sentence.length).toBeLessThan(240);
+        expect(CYRILLIC_RE.test(example.translation)).toBe(true);
       }
-    },
-    // Gemma 4 E4B на 64K считает грамматический юнит ~8 минут (staged + quiz).
-    900_000,
-  );
+    }
 
-  it(
-    "startPracticalLesson: фразы, диалог, задание и квиз без двусмысленных ответов",
-    async () => {
-      const tools = makeChoreographerTools("local", undefined, () => profile, undefined, {
-        title: "At the airport: check-in",
-        description:
-          "Практические вопросы для оформления багажа и получения багажных талонов в аэропорту.",
-        suggestedTopics: ["At the airport: check-in"],
-        type: "lesson",
-        lessonKind: "practical",
-      });
+    // Квиз: 8–10 вопросов, по 4 разных варианта, объяснения по-русски.
+    const quiz = findPart(parts, "tool-generateQuiz");
+    expect(quiz, "квиз не пришёл — виджет отработки отсутствует").toBeTruthy();
+    const questions = quiz.questions as Array<{
+      question: string;
+      options: string[];
+      correctIndex: number;
+      explanation: string;
+    }>;
+    expect(questions.length).toBeGreaterThanOrEqual(8);
+    for (const question of questions) {
+      expect(new Set(question.options).size).toBe(4);
+      expect(question.options[question.correctIndex]).toBeTruthy();
+      expect(CYRILLIC_RE.test(question.explanation)).toBe(true);
+      expect(question.explanation).not.toMatch(/^Правильный ответ\s*[—:]/iu);
+    }
 
-      const parts = await runTool(tools, "startPracticalLesson", {
-        topic: "At the airport: check-in",
-        level: "B1",
-        unitDescription:
-          "Практические вопросы для оформления багажа и получения багажных талонов в аэропорту.",
-      });
+    // Повторная проверка независимым гейтом: квиз тренирует только юнит.
+    const recheck = sanitizeQuizQuestions(questions, {
+      material: scopeMaterial(grammar),
+    });
+    expect(
+      recheck.questions.length,
+      `гейт отбраковал вопросы живого квиза: ${JSON.stringify(recheck.rejected)}`,
+    ).toBeGreaterThanOrEqual(8);
 
-      const lesson = findPart(parts, "tool-generatePracticalLesson");
-      expect(lesson, "карточка практического урока не пришла").toBeTruthy();
-      expect(lesson.keyPhrases.length).toBeGreaterThanOrEqual(4);
-      expect(lesson.keyPhrases.length).toBeLessThanOrEqual(8);
-      for (const item of lesson.keyPhrases) {
-        expect(item.phrase.trim().length).toBeGreaterThan(3);
-        expect(CYRILLIC_RE.test(item.translation)).toBe(true);
-        expect(CYRILLIC_RE.test(item.whenToUse)).toBe(true);
-      }
-      expect(lesson.dialogue.length).toBeGreaterThanOrEqual(4);
-      expect(CYRILLIC_RE.test(lesson.productionTask.prompt)).toBe(true);
-      expect(lesson.productionTask.checklist.length).toBeGreaterThanOrEqual(2);
+    // Ни один вопрос не уходит в другую грамматику.
+    const materialFeatures = detectGrammarFeatures(scopeMaterial(grammar));
+    for (const question of recheck.questions) {
+      expect(question.question.trim().length).toBeGreaterThan(3);
+      expect(question.options[question.correctIndex].trim().length).toBeGreaterThan(0);
+      expect(materialFeatures.size).toBeGreaterThan(0);
+    }
+  }, 900_000); // Gemma 4 E4B на 64K считает грамматический юнит ~8 минут (staged + quiz).
 
-      const quiz = findPart(parts, "tool-generateQuiz");
-      expect(quiz, "квиз практического урока не пришёл").toBeTruthy();
-      const questions = quiz.questions as Array<{
-        question: string;
-        options: string[];
-        correctIndex: number;
-        explanation: string;
-      }>;
-      expect(questions.length).toBeGreaterThanOrEqual(8);
-      for (const question of questions) {
-        expect(new Set(question.options).size).toBe(4);
-        expect(CYRILLIC_RE.test(question.explanation)).toBe(true);
-      }
+  it("startPracticalLesson: фразы, диалог, задание и квиз без двусмысленных ответов", async () => {
+    const tools = makeChoreographerTools("local", undefined, () => profile, undefined, {
+      title: "At the airport: check-in",
+      description:
+        "Практические вопросы для оформления багажа и получения багажных талонов в аэропорту.",
+      suggestedTopics: ["At the airport: check-in"],
+      type: "lesson",
+      lessonKind: "practical",
+    });
 
-      // Дистрактор-фраза урока в «что сказать» вопросе = второй верный ответ.
-      const recheck = sanitizeQuizQuestions(questions, {
-        keyPhrases: lesson.keyPhrases.map((item: { phrase: string }) => item.phrase),
-      });
-      expect(
-        recheck.questions.length,
-        `гейт отбраковал вопросы практического квиза: ${JSON.stringify(recheck.rejected)}`,
-      ).toBeGreaterThanOrEqual(8);
-    },
-    420_000,
-  );
+    const parts = await runTool(tools, "startPracticalLesson", {
+      topic: "At the airport: check-in",
+      level: "B1",
+      unitDescription:
+        "Практические вопросы для оформления багажа и получения багажных талонов в аэропорту.",
+    });
+
+    const lesson = findPart(parts, "tool-generatePracticalLesson");
+    expect(lesson, "карточка практического урока не пришла").toBeTruthy();
+    expect(lesson.keyPhrases.length).toBeGreaterThanOrEqual(4);
+    expect(lesson.keyPhrases.length).toBeLessThanOrEqual(8);
+    for (const item of lesson.keyPhrases) {
+      expect(item.phrase.trim().length).toBeGreaterThan(3);
+      expect(CYRILLIC_RE.test(item.translation)).toBe(true);
+      expect(CYRILLIC_RE.test(item.whenToUse)).toBe(true);
+    }
+    expect(lesson.dialogue.length).toBeGreaterThanOrEqual(4);
+    expect(CYRILLIC_RE.test(lesson.productionTask.prompt)).toBe(true);
+    expect(lesson.productionTask.checklist.length).toBeGreaterThanOrEqual(2);
+
+    const quiz = findPart(parts, "tool-generateQuiz");
+    expect(quiz, "квиз практического урока не пришёл").toBeTruthy();
+    const questions = quiz.questions as Array<{
+      question: string;
+      options: string[];
+      correctIndex: number;
+      explanation: string;
+    }>;
+    expect(questions.length).toBeGreaterThanOrEqual(8);
+    for (const question of questions) {
+      expect(new Set(question.options).size).toBe(4);
+      expect(CYRILLIC_RE.test(question.explanation)).toBe(true);
+    }
+
+    // Дистрактор-фраза урока в «что сказать» вопросе = второй верный ответ.
+    const recheck = sanitizeQuizQuestions(questions, {
+      keyPhrases: lesson.keyPhrases.map((item: { phrase: string }) => item.phrase),
+    });
+    expect(
+      recheck.questions.length,
+      `гейт отбраковал вопросы практического квиза: ${JSON.stringify(recheck.rejected)}`,
+    ).toBeGreaterThanOrEqual(8);
+  }, 420_000);
 });

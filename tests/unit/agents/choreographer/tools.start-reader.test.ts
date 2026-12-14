@@ -252,12 +252,7 @@ describe("startReader: уровень и учебный фокус из проф
     const profile: Omit<StudentContext, "learner"> = {
       cefrLevel: "B1",
       weakAreas: ["Present Perfect"],
-      currentTopicsInProgress: [
-        "Past Simple",
-        "Present Perfect",
-        "Conditionals",
-        "Passive Voice",
-      ],
+      currentTopicsInProgress: ["Past Simple", "Present Perfect", "Conditionals", "Passive Voice"],
       completedTopics: ["Present Simple", "Articles"],
       goals: ["travel"],
     };

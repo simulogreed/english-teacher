@@ -78,11 +78,7 @@ describe("ReaderCard: generating", () => {
   it("continueReader: фазы «пишем следующую главу → проверяем», без «План книги»", () => {
     vi.useFakeTimers();
     try {
-      render(
-        <ReaderCard
-          result={{ generating: true, mode: "continue", topic: "The Lost Key" }}
-        />,
-      );
+      render(<ReaderCard result={{ generating: true, mode: "continue", topic: "The Lost Key" }} />);
       const card = screen.getByTestId("reader-card");
       expect(card).toHaveAttribute("data-mode", "continue");
       expect(screen.getByText("Пишем следующую главу…")).toBeInTheDocument();

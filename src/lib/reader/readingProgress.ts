@@ -38,9 +38,7 @@ export function loadReaderQuestionProgress(
 ): ReaderQuestionProgress | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = window.localStorage.getItem(
-      readerQuestionProgressKey(readerId, chapterNumber),
-    );
+    const raw = window.localStorage.getItem(readerQuestionProgressKey(readerId, chapterNumber));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as unknown;
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;

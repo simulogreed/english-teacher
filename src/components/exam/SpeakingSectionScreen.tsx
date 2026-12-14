@@ -749,7 +749,12 @@ export function normalizeSpeakingScore(raw: SpeakingScore): SpeakingScore {
   return {
     ...raw,
     scores: { delivery: rubric, language_use: rubricLang, topic_dev: rubricTopic },
-    total: clamp(raw?.total ?? rubric + rubricLang + rubricTopic, 3, 12, rubric + rubricLang + rubricTopic),
+    total: clamp(
+      raw?.total ?? rubric + rubricLang + rubricTopic,
+      3,
+      12,
+      rubric + rubricLang + rubricTopic,
+    ),
     toefl_equivalent: clamp(eq, 0, 30, 0),
   };
 }

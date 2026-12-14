@@ -47,13 +47,7 @@ describe("ReaderChapterText", () => {
   });
 
   it("обычные слова остаются текстом, а не кнопками", () => {
-    render(
-      <ReaderChapterText
-        paragraphs={["Anna smiled."]}
-        glossary={GLOSSARY}
-        fontSize="md"
-      />,
-    );
+    render(<ReaderChapterText paragraphs={["Anna smiled."]} glossary={GLOSSARY} fontSize="md" />);
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.getByTestId("chapter-paragraph")).toHaveTextContent("Anna smiled.");
   });

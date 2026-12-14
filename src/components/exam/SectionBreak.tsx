@@ -16,12 +16,19 @@ interface SectionBreakProps {
  * перед Speaking видел «Begin Listening Section», а номер всегда
  * был «2 of 4». Теперь номер и подпись кнопки соответствуют секции.
  */
-export function SectionBreak({ section, sectionNumber = 2, totalSections = 4, onStart }: SectionBreakProps) {
+export function SectionBreak({
+  section,
+  sectionNumber = 2,
+  totalSections = 4,
+  onStart,
+}: SectionBreakProps) {
   const descriptions: Record<string, string> = {
     Listening:
       "you will listen to a lecture and a conversation and answer questions based on what you hear.",
-    Speaking: "you will record spoken answers to four tasks and be scored on delivery, language use and topic development.",
-    Writing: "you will write two essays — an integrated response and an academic discussion — and be scored on accuracy, completeness and organization.",
+    Speaking:
+      "you will record spoken answers to four tasks and be scored on delivery, language use and topic development.",
+    Writing:
+      "you will write two essays — an integrated response and an academic discussion — and be scored on accuracy, completeness and organization.",
   };
   const description = descriptions[section] ?? "you will answer the questions in this section.";
 
@@ -32,7 +39,9 @@ export function SectionBreak({ section, sectionNumber = 2, totalSections = 4, on
           Section {sectionNumber} of {totalSections}
         </div>
         <h2 className="text-[28px] font-semibold font-serif mb-3">{section}</h2>
-        <p className="text-[14px] text-[#7A7570] mb-8 leading-relaxed">In this section, {description}</p>
+        <p className="text-[14px] text-[#7A7570] mb-8 leading-relaxed">
+          In this section, {description}
+        </p>
         <button
           onClick={onStart}
           className="px-8 py-3 bg-[#1a1a18] text-white rounded-xl text-[15px] font-medium hover:bg-[#333]"

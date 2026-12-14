@@ -12,12 +12,7 @@ const TEXT =
 
 describe("checkGlossary", () => {
   it("согласованный глоссарий проходит", () => {
-    const result = checkGlossary(
-      [{ word: "detective" }, { word: "surveillance" }],
-      TEXT,
-      "A2",
-      [],
-    );
+    const result = checkGlossary([{ word: "detective" }, { word: "surveillance" }], TEXT, "A2", []);
     expect(result.ok).toBe(true);
     expect(result.missingInText).toEqual([]);
   });
@@ -41,12 +36,7 @@ describe("checkGlossary", () => {
   });
 
   it("дубликаты и формы одного слова ловятся по лемме", () => {
-    const result = checkGlossary(
-      [{ word: "detective" }, { word: "detectives" }],
-      TEXT,
-      "A2",
-      [],
-    );
+    const result = checkGlossary([{ word: "detective" }, { word: "detectives" }], TEXT, "A2", []);
     expect(result.ok).toBe(false);
     expect(result.duplicates).toHaveLength(1);
   });

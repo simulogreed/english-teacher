@@ -20,11 +20,7 @@ import type { ReaderLevel } from "./level";
 import type { ReaderWithContent } from "@/types/reader";
 
 export type ReaderContinueErrorCode =
-  | "no_active_book"
-  | "book_not_found"
-  | "book_completed"
-  | "save_failed"
-  | "progress_failed";
+  "no_active_book" | "book_not_found" | "book_completed" | "save_failed" | "progress_failed";
 
 export class ReaderContinueError extends Error {
   readonly code: ReaderContinueErrorCode;
@@ -81,10 +77,7 @@ function titleMatches(bookTitle: string, requested: string): boolean {
   const query = normalizeTitle(requested);
   if (!book || !query) return false;
   if (book === query) return true;
-  return (
-    (query.length >= 4 && book.includes(query)) ||
-    (book.length >= 4 && query.includes(book))
-  );
+  return (query.length >= 4 && book.includes(query)) || (book.length >= 4 && query.includes(book));
 }
 
 /**
@@ -120,8 +113,7 @@ export async function selectReaderForContinuation(
     (item) => item.status === "active" && item.currentChapter < item.chapterCount,
   );
   const chatId = input.chatId ?? null;
-  const preferred =
-    chatId !== null ? active.find((item) => item.chatId === chatId) : undefined;
+  const preferred = chatId !== null ? active.find((item) => item.chatId === chatId) : undefined;
   const chosen = preferred ?? active[0];
   if (!chosen) {
     const hasFinished = candidates.some(
@@ -157,9 +149,7 @@ export async function continueReaderBook(
     );
   }
 
-  const previousChapter = chapters.find(
-    (chapter) => chapter.number === reader.currentChapter,
-  );
+  const previousChapter = chapters.find((chapter) => chapter.number === reader.currentChapter);
   const chapter = await generateChapter({ reader, previousChapter, chapters });
 
   // Глава могла быть сохранена параллельным запросом (двойной клик/повтор).
@@ -186,7 +176,10 @@ export async function continueReaderBook(
     const latest = await fetchReaderDb(reader.id);
     const chapterExists = latest?.chapters.some((item) => item.number === chapter.number);
     if (!chapterExists) {
-      throw new ReaderContinueError("Не удалось сохранить главу. Попробуйте ещё раз.", "save_failed");
+      throw new ReaderContinueError(
+        "Не удалось сохранить главу. Попробуйте ещё раз.",
+        "save_failed",
+      );
     }
     if ((latest?.reader.currentChapter ?? 0) < chapter.number) {
       throw new ReaderContinueError(

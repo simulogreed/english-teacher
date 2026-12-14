@@ -190,7 +190,12 @@ describe("normalizeRoadmap: CEFR (AC-F4-1)", () => {
 // ─── F8: аудит структуры плана ─────────────────────────────────
 import { auditRoadmapStructure, isGrammarGoal } from "@/lib/roadmapNormalize";
 
-const intro = () => ({ title: "Введение", description: "Обзор", type: "intro" as const, suggestedTopics: [] });
+const intro = () => ({
+  title: "Введение",
+  description: "Обзор",
+  type: "intro" as const,
+  suggestedTopics: [],
+});
 const practicalLesson = (title: string) => ({
   title,
   description: `Ситуация: ${title}`,

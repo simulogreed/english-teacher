@@ -340,9 +340,7 @@ describe("generateChapter: repair", () => {
       ),
     };
     generateTextMock.mockResolvedValue({ text: VALID_TEXT });
-    llmGenerateObjectMock
-      .mockResolvedValueOnce(badGlossary)
-      .mockResolvedValueOnce(CHAPTER_JSON);
+    llmGenerateObjectMock.mockResolvedValueOnce(badGlossary).mockResolvedValueOnce(CHAPTER_JSON);
 
     const result = await generateChapter({
       reader: makeReader(),

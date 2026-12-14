@@ -188,9 +188,7 @@ describe("QuizCard: «Продолжить →» и следующий юнит 
       questionsCount: 1,
     };
 
-    render(
-      <QuizCard {...cardProps(null, [completed])} onContinueLesson={vi.fn()} />,
-    );
+    render(<QuizCard {...cardProps(null, [completed])} onContinueLesson={vi.fn()} />);
 
     expect(screen.getByText("Отлично!")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Продолжить →" })).toBeNull();

@@ -184,7 +184,9 @@ describe("sanitizeQuizQuestions (AC-F5-1)", () => {
     ]);
 
     expect(questions).toHaveLength(1);
-    expect(new Set(questions[0].options)).toEqual(new Set(["has worked", "has been working", "worked", "is working"]));
+    expect(new Set(questions[0].options)).toEqual(
+      new Set(["has worked", "has been working", "worked", "is working"]),
+    );
     // correctIndex может измениться после shuffle, но правильный ответ должен быть "has been working"
     expect(questions[0].options[questions[0].correctIndex]).toBe("has been working");
   });
@@ -721,8 +723,7 @@ describe("sanitizeQuizQuestions: тавтология в «Which tense is correc
           "I finishing my work.",
         ],
         correctIndex: 0,
-        explanation:
-          "С I используется have: I have finished my work. Форма has — для he/she/it.",
+        explanation: "С I используется have: I have finished my work. Форма has — для he/she/it.",
       }),
     ]);
 

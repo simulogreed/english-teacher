@@ -385,9 +385,7 @@ function isRelevant(word: string, index: RelevanceIndex): boolean {
  * (гейт кросс-тенса не применяется). Обратный гейт (Past vs present) не
  * нужен: с past-маркерами в Past-уроке всё в порядке.
  */
-function lessonTense(
-  context: VocabularyContext | undefined,
-): "present" | "present_perfect" | null {
+function lessonTense(context: VocabularyContext | undefined): "present" | "present_perfect" | null {
   const topic = (context?.topic ?? "").toLowerCase();
   if (!topic) return null;
   const present = /\bpresent\b/.test(topic);
@@ -472,8 +470,7 @@ export function sanitizeVocabulary<T extends VocabularyWordInput>(
       // материал урока: «have found» — это не Past Simple. Отбрасываем V2-слова
       // только там, где тема их не содержит (Present Simple/Continuous).
       const wordPast =
-        tense === "present" &&
-        wordText.split(" ").some((token) => IRREGULAR_PAST_FORMS.has(token));
+        tense === "present" && wordText.split(" ").some((token) => IRREGULAR_PAST_FORMS.has(token));
       if (examplePast || wordPast) {
         removed.push(`«${word}»: past-форма или маркер в Present-уроке`);
         continue;

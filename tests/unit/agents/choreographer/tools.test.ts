@@ -1370,8 +1370,7 @@ describe("startLesson: урок выживает при сбое стадии к
     expect(parts.some((part) => part.type === "tool-generateGrammarLesson")).toBe(true);
     expect(parts.some((part) => part.type === "tool-generateVocabulary")).toBe(true);
     const quiz = parts.find((part) => part.type === "tool-generateQuiz") as
-      | { output?: { questions: unknown[] } }
-      | undefined;
+      { output?: { questions: unknown[] } } | undefined;
     expect(quiz, "квиз должен быть собран из примеров урока").toBeDefined();
     expect(quiz?.output?.questions.length).toBeGreaterThanOrEqual(8);
   });

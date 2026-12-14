@@ -649,9 +649,7 @@ function buildGrammarFallbackQuiz(grammar: GrammarLesson): QuizQuestion[] {
   if (corrections.length >= 4) {
     groups.push(
       corrections.map((correction, index) => {
-        const distractors = corrections
-          .filter((candidate) => candidate !== correction)
-          .slice(0, 3);
+        const distractors = corrections.filter((candidate) => candidate !== correction).slice(0, 3);
         const rotated = rotateOptions([correction, ...(distractors ?? [])], index);
         return {
           question: "Which sentence is grammatically correct?",
@@ -709,7 +707,6 @@ function buildGrammarFallbackQuiz(grammar: GrammarLesson): QuizQuestion[] {
     })
     .slice(0, 10);
 }
-
 
 /** Батч лексики: обычная генерация или repair-вызов с допиской к промпту. */
 async function runVocabularyBatch(
@@ -1793,7 +1790,9 @@ export function makeChoreographerTools(
           ),
         };
         if (quizQuestions.length < 10) {
-          const seen = new Set(quizQuestions.map((question) => normalizeQuizText(question.question)));
+          const seen = new Set(
+            quizQuestions.map((question) => normalizeQuizText(question.question)),
+          );
           const seenAnswers = new Set(
             quizQuestions.map((question) =>
               normalizeQuizText(question.options[question.correctIndex] ?? ""),
@@ -2954,13 +2953,7 @@ export function makeChoreographerTools(
         let text = await generateReaderChapterText(plan, chapter, lvl, learningFocus);
 
         // 3. JSON главы — отдельный вызов по готовому тексту (+ один JSON retry).
-        let chapterJson = await generateReaderChapterJson(
-          plan,
-          chapter,
-          text,
-          lvl,
-          properNouns,
-        );
+        let chapterJson = await generateReaderChapterJson(plan, chapter, text, lvl, properNouns);
 
         // 4. Детерминированный level gate (F1); carry-over для главы 1 не нужен.
         let violations = readerChapterViolations(
@@ -2994,13 +2987,7 @@ export function makeChoreographerTools(
               learningFocus,
               buildReaderRepairNote(violations),
             );
-            chapterJson = await generateReaderChapterJson(
-              plan,
-              chapter,
-              text,
-              lvl,
-              properNouns,
-            );
+            chapterJson = await generateReaderChapterJson(plan, chapter, text, lvl, properNouns);
           }
           violations = readerChapterViolations(
             text,

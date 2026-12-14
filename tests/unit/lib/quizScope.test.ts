@@ -39,7 +39,9 @@ describe("quizScopeIssue: вопрос вне материала юнита", ()
   });
 
   it("принимает вопрос по материалу юнита", () => {
-    expect(quizScopeIssue("She ___ her homework already.", "has finished", PERFECT_MATERIAL)).toBeNull();
+    expect(
+      quizScopeIssue("She ___ her homework already.", "has finished", PERFECT_MATERIAL),
+    ).toBeNull();
   });
 
   it("не применяет проверку к meaning-вопросам с пересказом в ответе", () => {

@@ -28,7 +28,11 @@ function formatClock(totalSeconds: number): string {
   return `${m}:${String(s % 60).padStart(2, "0")}`;
 }
 
-export function ListeningSectionScreen({ blocks, onComplete, onExit }: ListeningSectionScreenProps) {
+export function ListeningSectionScreen({
+  blocks,
+  onComplete,
+  onExit,
+}: ListeningSectionScreenProps) {
   const [currentBlockIdx, setCurrentBlockIdx] = useState(0);
   const [playState, setPlayState] = useState<PlayState>("idle");
   const [currentQ, setCurrentQ] = useState(0);

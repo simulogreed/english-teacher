@@ -79,7 +79,7 @@ describe("buildGrammarPrompt: точность материала (F8)", () => {
 describe("buildVocabularyPrompt: запрет грамматических конструкций в словах (F8)", () => {
   it("запрещает вспомогательные конструкции как словарную единицу", () => {
     const prompt = buildVocabularyPrompt({ topic: "Present Perfect", level: "B1" });
-    expect(prompt).toContain('NEVER list an auxiliary construction as a word');
+    expect(prompt).toContain("NEVER list an auxiliary construction as a word");
     expect(prompt).toContain('"been working"');
     expect(prompt).toContain("content words from the lesson examples");
   });

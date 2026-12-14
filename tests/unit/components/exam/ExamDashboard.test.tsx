@@ -33,10 +33,7 @@ vi.mock("@/components/exam/TOEFLTestScreen", () => ({
     onExit,
   }: {
     test: { passages: unknown[] };
-    onComplete?: (
-      answers: Record<number, string | string[]>,
-      lastPassageIndex?: number,
-    ) => void;
+    onComplete?: (answers: Record<number, string | string[]>, lastPassageIndex?: number) => void;
     listeningBlocks?: unknown[];
     onExit: () => void;
   }) => (

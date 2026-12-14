@@ -194,13 +194,7 @@ export async function generateChapter({
       learning,
       repairNote,
     );
-    const json = await generateChapterJson(
-      jsonPlan,
-      chapterPlan,
-      text,
-      reader.level,
-      properNouns,
-    );
+    const json = await generateChapterJson(jsonPlan, chapterPlan, text, reader.level, properNouns);
     const violations = collectViolations(
       reader.level,
       text,
@@ -218,7 +212,9 @@ export async function generateChapter({
     logger.warn("[reader]", "chapter repair", attempt.violations.slice(0, 6).join("; "));
     // Сломаны только evidence — текст уже прошёл gate: repair только JSON
     // вопросов по тому же тексту (полная перегенерация губила хорошую прозу).
-    if (attempt.violations.every((violation) => /^(evidence|glossary|глоссарий)/i.test(violation))) {
+    if (
+      attempt.violations.every((violation) => /^(evidence|glossary|глоссарий)/i.test(violation))
+    ) {
       const json = await generateChapterJson(
         jsonPlan,
         chapterPlan,

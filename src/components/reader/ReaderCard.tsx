@@ -68,9 +68,7 @@ export function ReaderCard({ result, onOpen, onRetry }: ReaderCardProps) {
     setPhaseIndex(0);
     const continuing = generatingMode === "continue";
     const toSecond = setTimeout(() => setPhaseIndex(1), continuing ? 60_000 : 15_000);
-    const toThird = continuing
-      ? undefined
-      : setTimeout(() => setPhaseIndex(2), 75_000);
+    const toThird = continuing ? undefined : setTimeout(() => setPhaseIndex(2), 75_000);
     return () => {
       clearTimeout(toSecond);
       if (toThird) clearTimeout(toThird);
@@ -125,9 +123,7 @@ export function ReaderCard({ result, onOpen, onRetry }: ReaderCardProps) {
         className={CARD}
       >
         <div className={READER_LABEL}>КНИГА</div>
-        <div className="mt-1 text-sm font-medium text-foreground">
-          {phases[phaseIndex]}
-        </div>
+        <div className="mt-1 text-sm font-medium text-foreground">{phases[phaseIndex]}</div>
         {(result.topic || result.level) && (
           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-foreground/70">
             {result.level && (

@@ -127,8 +127,7 @@ export function decomposeMessage(message: ChoreographerMessage): VirtualBubble[]
       if (state === "input-streaming" || state === "input-available") {
         hasDelegation = true;
         const input = partRecord.input as
-          | { topic?: unknown; level?: unknown; title?: unknown }
-          | undefined;
+          { topic?: unknown; level?: unknown; title?: unknown } | undefined;
         const topic = continuing ? input?.title : input?.topic;
         bubbles.push({
           type: "reader-card",

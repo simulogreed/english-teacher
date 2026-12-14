@@ -21,12 +21,7 @@ import {
 import { isSpeechSupported, speakSequence, stopSpeech } from "@/lib/speech";
 import { cn } from "@/lib/utils";
 import type { ReaderLevel } from "@/lib/reader/level";
-import type {
-  Reader,
-  ReaderChapter,
-  ReaderGlossaryEntry,
-  ReaderQuestion,
-} from "@/types/reader";
+import type { Reader, ReaderChapter, ReaderGlossaryEntry, ReaderQuestion } from "@/types/reader";
 
 /**
  * Полноэкранное чтение книги (F5): view-swap в ChatCard, без react-router.
@@ -97,12 +92,8 @@ function QuestionsSection({
   const hintId = `${baseId}-hint`;
   // Ответы и факт reveal переживают закрытие книги: возврат к главе не должен
   // начинать вопросы заново. Это локальный UI-прогресс, не данные БД.
-  const [initialProgress] = useState(() =>
-    loadReaderQuestionProgress(readerId, chapterNumber),
-  );
-  const [answers, setAnswers] = useState<Record<number, string>>(
-    initialProgress?.answers ?? {},
-  );
+  const [initialProgress] = useState(() => loadReaderQuestionProgress(readerId, chapterNumber));
+  const [answers, setAnswers] = useState<Record<number, string>>(initialProgress?.answers ?? {});
   const [phase, setPhase] = useState<"answering" | "checking" | "revealed">(
     initialProgress?.revealed ? "revealed" : "answering",
   );
@@ -367,12 +358,7 @@ function buildToc(reader: Reader | null, chapters: ReaderChapter[]): TOCEntry[] 
   return [...byNumber.values()].sort((a, b) => a.number - b.number);
 }
 
-export function ReaderView({
-  readerId,
-  onClose,
-  loadSavedWords,
-  onSaveWord,
-}: ReaderViewProps) {
+export function ReaderView({ readerId, onClose, loadSavedWords, onSaveWord }: ReaderViewProps) {
   const {
     loading,
     error,
@@ -403,9 +389,7 @@ export function ReaderView({
 
   const currentSaved = reader?.currentChapter ?? 0;
   const displayedNumber = viewChapter ?? currentSaved;
-  const chapter = reader
-    ? chapters.find((item) => item.number === displayedNumber)
-    : undefined;
+  const chapter = reader ? chapters.find((item) => item.number === displayedNumber) : undefined;
   const viewingLatest = displayedNumber >= currentSaved;
   const toc = useMemo(() => buildToc(reader, chapters), [reader, chapters]);
 
@@ -423,8 +407,7 @@ export function ReaderView({
       const saved = loadReaderSelectedChapter(reader.id);
       const valid =
         saved !== null &&
-        (chapters.some((item) => item.number === saved) ||
-          saved <= reader.currentChapter);
+        (chapters.some((item) => item.number === saved) || saved <= reader.currentChapter);
       setViewChapter(valid ? saved : reader.currentChapter);
       return;
     }
@@ -546,9 +529,7 @@ export function ReaderView({
   };
 
   const fontIndex = READER_FONT_SIZE_ORDER.indexOf(fontSize);
-  const readingMinutes = chapter?.wordCount
-    ? Math.max(1, Math.ceil(chapter.wordCount / 180))
-    : 0;
+  const readingMinutes = chapter?.wordCount ? Math.max(1, Math.ceil(chapter.wordCount / 180)) : 0;
   const focusTargets = reader?.plan.learningFocus?.activeTargets ?? [];
   const speechSupported = isSpeechSupported() && paragraphs.length > 0;
 

@@ -10,11 +10,16 @@ import fs from "fs";
 
 const idx = parseInt(process.argv[2]);
 const runId = process.argv[3] || "run1";
-if (isNaN(idx)) { console.error("Usage: node gen_grammar_path.mjs <index> [run_id]"); process.exit(1); }
+if (isNaN(idx)) {
+  console.error("Usage: node gen_grammar_path.mjs <index> [run_id]");
+  process.exit(1);
+}
 
 const provider = createOpenAICompatible({
-  name: "local", baseURL: "http://127.0.0.1:8081/v1",
-  apiKey: "local", supportsStructuredOutputs: true,
+  name: "local",
+  baseURL: "http://127.0.0.1:8081/v1",
+  apiKey: "local",
+  supportsStructuredOutputs: true,
 });
 const model = provider.languageModel("local");
 
@@ -22,36 +27,107 @@ const SOURCE_TOPIC = "Present Perfect Simple vs. Continuous: углублённ�
 const LEVEL = "B2";
 
 const units = [
-  { title: `Введение: ${SOURCE_TOPIC}`, description: `Зачем нужна тема «${SOURCE_TOPIC}» и как она поможет в реальной речи.`, type: "intro", lessonKind: "grammar", suggestedTopics: [], focus: "" },
-  { title: `Формы и структура: ${SOURCE_TOPIC}`, description: `Разбираем, как образуется «${SOURCE_TOPIC}»: основные формы, порядок слов и опорные примеры.`, type: "lesson", lessonKind: "grammar", suggestedTopics: [SOURCE_TOPIC, "формы и структура"], focus: "формы и структура" },
-  { title: `Когда использовать: ${SOURCE_TOPIC}`, description: `Учимся выбирать «${SOURCE_TOPIC}» в повседневных ситуациях и отличать её от похожих конструкций.`, type: "lesson", lessonKind: "grammar", suggestedTopics: [SOURCE_TOPIC, "употребление и примеры"], focus: "употребление" },
-  { title: `Вопросы, отрицания и нюансы: ${SOURCE_TOPIC}`, description: `Тренируем вопросительные и отрицательные формы, краткие ответы и типичные исключения.`, type: "lesson", lessonKind: "grammar", suggestedTopics: [SOURCE_TOPIC, "вопросы и отрицания"], focus: "вопросы и отрицания" },
-  { title: `Типичные ошибки: ${SOURCE_TOPIC}`, description: `Разбираем ошибки русскоязычных учеников и учимся их исправлять.`, type: "lesson", lessonKind: "grammar", suggestedTopics: [SOURCE_TOPIC, "типичные ошибки"], focus: "типичные ошибки" },
-  { title: `Практика и повторение: ${SOURCE_TOPIC}`, description: `Смешанная практика по всей теме: узнавание, выбор формы и собственные примеры.`, type: "lesson", lessonKind: "review", suggestedTopics: [SOURCE_TOPIC, "смешанная практика"], focus: "смешанная практика" },
+  {
+    title: `Введение: ${SOURCE_TOPIC}`,
+    description: `Зачем нужна тема «${SOURCE_TOPIC}» и как она поможет в реальной речи.`,
+    type: "intro",
+    lessonKind: "grammar",
+    suggestedTopics: [],
+    focus: "",
+  },
+  {
+    title: `Формы и структура: ${SOURCE_TOPIC}`,
+    description: `Разбираем, как образуется «${SOURCE_TOPIC}»: основные формы, порядок слов и опорные примеры.`,
+    type: "lesson",
+    lessonKind: "grammar",
+    suggestedTopics: [SOURCE_TOPIC, "формы и структура"],
+    focus: "формы и структура",
+  },
+  {
+    title: `Когда использовать: ${SOURCE_TOPIC}`,
+    description: `Учимся выбирать «${SOURCE_TOPIC}» в повседневных ситуациях и отличать её от похожих конструкций.`,
+    type: "lesson",
+    lessonKind: "grammar",
+    suggestedTopics: [SOURCE_TOPIC, "употребление и примеры"],
+    focus: "употребление",
+  },
+  {
+    title: `Вопросы, отрицания и нюансы: ${SOURCE_TOPIC}`,
+    description: `Тренируем вопросительные и отрицательные формы, краткие ответы и типичные исключения.`,
+    type: "lesson",
+    lessonKind: "grammar",
+    suggestedTopics: [SOURCE_TOPIC, "вопросы и отрицания"],
+    focus: "вопросы и отрицания",
+  },
+  {
+    title: `Типичные ошибки: ${SOURCE_TOPIC}`,
+    description: `Разбираем ошибки русскоязычных учеников и учимся их исправлять.`,
+    type: "lesson",
+    lessonKind: "grammar",
+    suggestedTopics: [SOURCE_TOPIC, "типичные ошибки"],
+    focus: "типичные ошибки",
+  },
+  {
+    title: `Практика и повторение: ${SOURCE_TOPIC}`,
+    description: `Смешанная практика по всей теме: узнавание, выбор формы и собственные примеры.`,
+    type: "lesson",
+    lessonKind: "review",
+    suggestedTopics: [SOURCE_TOPIC, "смешанная практика"],
+    focus: "смешанная практика",
+  },
 ];
 
 const unit = units[idx];
-if (!unit) { console.error(`Unit ${idx} not found (0-${units.length-1})`); process.exit(1); }
+if (!unit) {
+  console.error(`Unit ${idx} not found (0-${units.length - 1})`);
+  process.exit(1);
+}
 
 const grammarSchema = z.object({
   title: z.string().min(1).max(160),
   subtitle: z.string().min(1).max(1200),
   ruleSummary: z.string().min(1).max(800),
-  rules: z.array(z.object({
-    label: z.string(), formula: z.string(), explanation: z.string(),
-    examples: z.array(z.object({ sentence: z.string(), translation: z.string() })).min(1).max(4),
-  })).min(1).max(8),
-  usageScenarios: z.array(z.object({
-    label: z.string(), description: z.string(),
-    examples: z.array(z.object({ sentence: z.string(), translation: z.string() })).min(1).max(3),
-  })).min(1).max(4),
+  rules: z
+    .array(
+      z.object({
+        label: z.string(),
+        formula: z.string(),
+        explanation: z.string(),
+        examples: z
+          .array(z.object({ sentence: z.string(), translation: z.string() }))
+          .min(1)
+          .max(4),
+      }),
+    )
+    .min(1)
+    .max(8),
+  usageScenarios: z
+    .array(
+      z.object({
+        label: z.string(),
+        description: z.string(),
+        examples: z
+          .array(z.object({ sentence: z.string(), translation: z.string() }))
+          .min(1)
+          .max(3),
+      }),
+    )
+    .min(1)
+    .max(4),
 });
 
 const quizSchema = z.object({
-  questions: z.array(z.object({
-    question: z.string(), options: z.array(z.string()).min(4).max(4),
-    correctIndex: z.number().min(0).max(3), explanation: z.string(),
-  })).min(10).max(10),
+  questions: z
+    .array(
+      z.object({
+        question: z.string(),
+        options: z.array(z.string()).min(4).max(4),
+        correctIndex: z.number().min(0).max(3),
+        explanation: z.string(),
+      }),
+    )
+    .min(10)
+    .max(10),
 });
 
 // ─── F6: Updated prompts with anti-template, language enforcement, option format ───
@@ -100,15 +176,19 @@ function buildQuizPrompt(topic, level, ruleSummary, scope, focus) {
   let focusInstruction = "";
   const f = focus.toLowerCase();
   if (/вопрос|отриц|question|negative/.test(f)) {
-    focusInstruction = "FOCUS: at least 5 of 10 questions must test question forms, negatives or short answers.";
+    focusInstruction =
+      "FOCUS: at least 5 of 10 questions must test question forms, negatives or short answers.";
   } else if (/ошиб|mistake/.test(f)) {
     focusInstruction = "FOCUS: at least 3 questions must ask to find/correct a typical mistake.";
   } else if (/форм|структур|form/.test(f)) {
-    focusInstruction = "FOCUS: at least 5 questions must test choosing the correct form (Simple vs Continuous).";
+    focusInstruction =
+      "FOCUS: at least 5 questions must test choosing the correct form (Simple vs Continuous).";
   } else if (/употреб|usage/.test(f)) {
-    focusInstruction = "FOCUS: at least 4 questions must test choosing Simple vs Continuous in a real-life situation.";
+    focusInstruction =
+      "FOCUS: at least 4 questions must test choosing Simple vs Continuous in a real-life situation.";
   } else if (/практик|повтор|review/.test(f)) {
-    focusInstruction = "FOCUS: mix at least 4 task types: gap-fill, question/negative, correction and translation.";
+    focusInstruction =
+      "FOCUS: mix at least 4 task types: gap-fill, question/negative, correction and translation.";
   }
 
   return `Generate a 10-question multiple-choice quiz on "${topic}" for ${level}-level Russian-speaking English learners.
@@ -155,7 +235,11 @@ function stripLeadingLetter(option) {
 }
 
 function normalizeText(text) {
-  return text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+  return text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function isTautology(question, correctOption) {
@@ -164,29 +248,34 @@ function isTautology(question, correctOption) {
   // F6.1: correction/translation tasks — overlap is by design
   if (/\b(correct|fix|find the mistake|translate|перевед|исправ)\b/i.test(question)) return false;
   // Compare answer against quoted spans in the question
-  const quotes = [...question.matchAll(/['"«“‘]([^'"\u00BB\u201D\u2019]{4,})['"»”’]/g)].map(m => normalizeText(m[1]));
-  if (quotes.some(q => q === oNorm || q.includes(oNorm) || oNorm.includes(q))) return true;
+  const quotes = [...question.matchAll(/['"«“‘]([^'"\u00BB\u201D\u2019]{4,})['"»”’]/g)].map((m) =>
+    normalizeText(m[1]),
+  );
+  if (quotes.some((q) => q === oNorm || q.includes(oNorm) || oNorm.includes(q))) return true;
   // Loose overlap only for meaning-questions
-  const isMeaningQuestion = /(what does|what is the meaning|choose the meaning|что означает|что значит)/i.test(question);
+  const isMeaningQuestion =
+    /(what does|what is the meaning|choose the meaning|что означает|что значит)/i.test(question);
   if (!isMeaningQuestion) return false;
   const qNorm = normalizeText(question);
   if (qNorm.includes(oNorm)) return true;
-  const qWords = new Set(qNorm.split(/\s+/).filter(w => w.length > 2));
-  const oWords = oNorm.split(/\s+/).filter(w => w.length > 2);
+  const qWords = new Set(qNorm.split(/\s+/).filter((w) => w.length > 2));
+  const oWords = oNorm.split(/\s+/).filter((w) => w.length > 2);
   if (oWords.length === 0) return false;
-  return oWords.filter(w => qWords.has(w)).length / oWords.length > 0.9;
+  return oWords.filter((w) => qWords.has(w)).length / oWords.length > 0.9;
 }
 
 function isQuestionInRussian(text) {
   // F6.1: ignore quoted spans (translation source text)
-  const stripped = text.replace(/['"«“‘][^'"\u00BB\u201D\u2019]*['"»”’]/g, " ").replace(/"[^"]*"/g, " ");
+  const stripped = text
+    .replace(/['"«“‘][^'"\u00BB\u201D\u2019]*['"»”’]/g, " ")
+    .replace(/"[^"]*"/g, " ");
   const ruChars = (stripped.match(/[А-Яа-яЁё]/g) || []).length;
   const enChars = (stripped.match(/[A-Za-z]/g) || []).length;
   return ruChars > enChars && ruChars > 5;
 }
 
 function shuffleOptions(questions) {
-  return questions.map(q => {
+  return questions.map((q) => {
     const indices = [0, 1, 2, 3];
     for (let i = indices.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -194,7 +283,7 @@ function shuffleOptions(questions) {
     }
     return {
       ...q,
-      options: indices.map(i => q.options[i]),
+      options: indices.map((i) => q.options[i]),
       correctIndex: indices.indexOf(q.correctIndex),
     };
   });
@@ -206,14 +295,14 @@ function sanitizeQuiz(questions) {
   const seen = new Set();
 
   for (const q of questions) {
-    const cleanedOpts = q.options.map(o => stripLeadingLetter(o));
-    const normOpts = cleanedOpts.map(o => normalizeText(o));
+    const cleanedOpts = q.options.map((o) => stripLeadingLetter(o));
+    const normOpts = cleanedOpts.map((o) => normalizeText(o));
     const reasons = [];
 
-    if (normOpts.some(o => !o)) reasons.push("пустой вариант");
+    if (normOpts.some((o) => !o)) reasons.push("пустой вариант");
     if (new Set(normOpts).size !== 4) reasons.push("дубль варианта");
     if (isQuestionInRussian(q.question)) reasons.push("вопрос на русском");
-    
+
     const correctOpt = cleanedOpts[q.correctIndex] || "";
     if (isTautology(q.question, correctOpt)) reasons.push("тавтология");
 
@@ -222,7 +311,12 @@ function sanitizeQuiz(questions) {
     seen.add(normQ);
 
     if (reasons.length > 0) {
-      rejected.push({ question: q.question, options: cleanedOpts, correctIndex: q.correctIndex, reasons });
+      rejected.push({
+        question: q.question,
+        options: cleanedOpts,
+        correctIndex: q.correctIndex,
+        reasons,
+      });
     } else {
       accepted.push({ ...q, options: cleanedOpts });
     }
@@ -232,12 +326,26 @@ function sanitizeQuiz(questions) {
 }
 
 async function main() {
-  console.log(`🎯 [${runId}] Unit ${idx}: "${unit.title}" (${unit.lessonKind}, focus=${unit.focus || "none"})`);
-  const result = { index: idx, runId, ...unit, content: null, quiz: null, errors: [], timings: {}, quizSanitize: null };
+  console.log(
+    `🎯 [${runId}] Unit ${idx}: "${unit.title}" (${unit.lessonKind}, focus=${unit.focus || "none"})`,
+  );
+  const result = {
+    index: idx,
+    runId,
+    ...unit,
+    content: null,
+    quiz: null,
+    errors: [],
+    timings: {},
+    quizSanitize: null,
+  };
 
   if (unit.type === "intro") {
     result.content = { note: "Intro unit" };
-    fs.writeFileSync(`/tmp/grammar_path_${runId}_unit_${idx}.json`, JSON.stringify(result, null, 2));
+    fs.writeFileSync(
+      `/tmp/grammar_path_${runId}_unit_${idx}.json`,
+      JSON.stringify(result, null, 2),
+    );
     console.log(`💾 Saved (intro)`);
     return;
   }
@@ -247,12 +355,16 @@ async function main() {
   try {
     console.log("  📝 Grammar lesson...");
     const r = await generateObject({
-      model, schema: grammarSchema, temperature: 0.2,
+      model,
+      schema: grammarSchema,
+      temperature: 0.2,
       prompt: buildGrammarPrompt(unit.title, LEVEL, unit.description, unit.focus),
     });
     result.content = r.object;
     result.timings.grammarSec = ((Date.now() - t0) / 1000).toFixed(1);
-    console.log(`  ✅ Grammar: ${r.object.rules.length} rules, ${r.object.usageScenarios.length} scenarios (${result.timings.grammarSec}s)`);
+    console.log(
+      `  ✅ Grammar: ${r.object.rules.length} rules, ${r.object.usageScenarios.length} scenarios (${result.timings.grammarSec}s)`,
+    );
   } catch (e) {
     console.error(`  ❌ Grammar FAILED: ${e.message}`);
     result.errors.push({ type: "grammar", error: e.message });
@@ -265,10 +377,12 @@ async function main() {
     console.log("  📝 Quiz...");
     const rs = result.content?.ruleSummary || unit.description;
     const r = await generateObject({
-      model, schema: quizSchema, temperature: 0.2,
+      model,
+      schema: quizSchema,
+      temperature: 0.2,
       prompt: buildQuizPrompt(unit.title, LEVEL, rs, unit.description, unit.focus),
     });
-    
+
     // F6: Apply sanitization + shuffle
     const sanitized = sanitizeQuiz(r.object.questions);
     result.quiz = { questions: sanitized.questions };
@@ -277,12 +391,16 @@ async function main() {
       rejected: sanitized.rejected.length,
       rejections: sanitized.rejected,
     };
-    
+
     result.timings.quizSec = ((Date.now() - t1) / 1000).toFixed(1);
-    console.log(`  ✅ Quiz: ${sanitized.questions.length} accepted, ${sanitized.rejected.length} rejected (${result.timings.quizSec}s)`);
+    console.log(
+      `  ✅ Quiz: ${sanitized.questions.length} accepted, ${sanitized.rejected.length} rejected (${result.timings.quizSec}s)`,
+    );
     if (sanitized.rejected.length > 0) {
       for (const rej of sanitized.rejected) {
-        console.log(`    ⚠️  Rejected: "${rej.question.substring(0, 60)}..." — ${rej.reasons.join(", ")}`);
+        console.log(
+          `    ⚠️  Rejected: "${rej.question.substring(0, 60)}..." — ${rej.reasons.join(", ")}`,
+        );
       }
     }
   } catch (e) {
@@ -295,4 +413,7 @@ async function main() {
   console.log(`💾 Saved`);
 }
 
-main().catch(e => { console.error("Fatal:", e); process.exit(1); });
+main().catch((e) => {
+  console.error("Fatal:", e);
+  process.exit(1);
+});

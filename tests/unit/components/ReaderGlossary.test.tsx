@@ -50,9 +50,7 @@ describe("ReaderGlossary", () => {
     );
 
     await user.click(screen.getByRole("button", { name: "Глоссарий (2)" }));
-    await waitFor(() =>
-      expect(loadSavedWords).toHaveBeenCalledWith(["letter", "kitchen"]),
-    );
+    await waitFor(() => expect(loadSavedWords).toHaveBeenCalledWith(["letter", "kitchen"]));
     expect(screen.getByRole("button", { name: "Слово «kitchen» уже в словаре" })).toBeDisabled();
 
     const saveLetter = screen.getByRole("button", {
@@ -78,9 +76,7 @@ describe("ReaderGlossary", () => {
       />,
     );
     await user.click(screen.getByRole("button", { name: "Глоссарий (2)" }));
-    await user.click(
-      screen.getByRole("button", { name: "Сохранить слово «letter» в словарь" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Сохранить слово «letter» в словарь" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Не удалось сохранить слово. Попробуйте ещё раз.",
     );

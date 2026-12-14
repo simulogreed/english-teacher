@@ -553,10 +553,7 @@ describe("ReaderView: переработка чтения", () => {
   it("оглавление: открывает прочитанную главу, не предлагает писать новую, возвращает к текущей", async () => {
     const user = userEvent.setup();
     setHook({
-      chapters: [
-        makeChapter(1, { text: "First chapter text. Anna smiled." }),
-        makeChapter(2),
-      ],
+      chapters: [makeChapter(1, { text: "First chapter text. Anna smiled." }), makeChapter(2)],
     });
     renderView();
 
@@ -626,13 +623,9 @@ describe("ReaderView: переработка чтения", () => {
     );
 
     await user.click(screen.getByRole("button", { name: "Глоссарий (2)" }));
-    await waitFor(() =>
-      expect(loadSavedWords).toHaveBeenCalledWith(["letter", "kitchen"]),
-    );
+    await waitFor(() => expect(loadSavedWords).toHaveBeenCalledWith(["letter", "kitchen"]));
     expect(screen.getByRole("button", { name: "Слово «kitchen» уже в словаре" })).toBeDisabled();
-    await user.click(
-      screen.getByRole("button", { name: "Сохранить слово «letter» в словарь" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Сохранить слово «letter» в словарь" }));
     expect(onSaveWord).toHaveBeenCalledWith(
       expect.objectContaining({ word: "letter", translation: "письмо" }),
       "A2",
@@ -644,9 +637,7 @@ describe("ReaderView: переработка чтения", () => {
 
   it("сохраняет введённый ответ и восстанавливает reveal после повторного открытия", async () => {
     const user = userEvent.setup();
-    const { unmount } = render(
-      <ReaderView readerId="r1" onClose={vi.fn()} />,
-    );
+    const { unmount } = render(<ReaderView readerId="r1" onClose={vi.fn()} />);
     await user.type(screen.getAllByRole("textbox")[0], "A letter.");
     expect(loadReaderQuestionProgress("r1", 2)?.answers[0]).toBe("A letter.");
 

@@ -117,7 +117,10 @@ export function ReaderChapterText({ paragraphs, glossary, fontSize }: ReaderChap
                       </p>
                     )}
                     {hint.example && (
-                      <p lang="en" className="mt-1.5 text-xs italic leading-relaxed text-foreground/70">
+                      <p
+                        lang="en"
+                        className="mt-1.5 text-xs italic leading-relaxed text-foreground/70"
+                      >
                         “{hint.example}”
                       </p>
                     )}

@@ -45,10 +45,7 @@ async function route(message: string): Promise<{ toolName?: string; text: string
 }
 
 describe.skipIf(!live)("startReader routing (локальная LLM)", () => {
-  it.each([
-    "прочитай книгу про детектива",
-    "хочу graded reader про путешествие",
-  ])(
+  it.each(["прочитай книгу про детектива", "хочу graded reader про путешествие"])(
     "%s → startReader",
     async (message) => {
       expect((await route(message)).toolName).toBe("startReader");

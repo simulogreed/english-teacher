@@ -1,0 +1,20 @@
+# Dependencies & build output
+node_modules/
+dist/
+.vite/
+.vite-cache/
+coverage/
+
+# Rust / Tauri build artifacts (several GB)
+src-tauri/target/
+
+# Release artifacts
+release/
+
+# Runtime logs and E2E reports
+logs/
+e2e/reports/
+
+# Scratch space for local probes
+tmp-probe/
+tmp-ui-harness/

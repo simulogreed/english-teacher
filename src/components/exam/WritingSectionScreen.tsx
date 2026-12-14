@@ -166,7 +166,6 @@ export function WritingSectionScreen({ level, onComplete, onExit }: WritingSecti
       setPhase("task2_writing");
       setTimeout(() => textareaRef.current?.focus(), 100);
     }
-
   }
 
   async function submitTask2() {
@@ -538,7 +537,12 @@ export function normalizeWritingScore(
     ...raw,
     task_type: raw?.task_type ?? taskType,
     scores,
-    total_raw: clamp(raw?.total_raw ?? rubricValues.reduce((a, b) => a + b, 0), dims.length, dims.length * 5, dims.length),
+    total_raw: clamp(
+      raw?.total_raw ?? rubricValues.reduce((a, b) => a + b, 0),
+      dims.length,
+      dims.length * 5,
+      dims.length,
+    ),
     toefl_score: clamp(score, 0, 30, 0),
   };
 }
@@ -573,4 +577,3 @@ function createFallbackWritingScore(
 
 // Промпты генерации и скоринга Writing перенесены в prompts/toefl-writing.ts
 // (единая папка промптов приложения).
-

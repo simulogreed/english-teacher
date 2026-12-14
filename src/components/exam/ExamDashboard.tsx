@@ -341,13 +341,7 @@ export function ExamDashboard({ onClose }: ExamDashboardProps) {
         {
           key: "lecture1",
           run: () =>
-            generateListeningWithRetry(
-              selectedModelId,
-              selectedLevel,
-              "lecture",
-              [],
-              isStale,
-            ),
+            generateListeningWithRetry(selectedModelId, selectedLevel, "lecture", [], isStale),
         },
         {
           key: "lecture2",
@@ -363,13 +357,7 @@ export function ExamDashboard({ onClose }: ExamDashboardProps) {
         {
           key: "conversation",
           run: () =>
-            generateListeningWithRetry(
-              selectedModelId,
-              selectedLevel,
-              "conversation",
-              [],
-              isStale,
-            ),
+            generateListeningWithRetry(selectedModelId, selectedLevel, "conversation", [], isStale),
         },
       ];
       jobsRef.current = jobs;
@@ -729,7 +717,9 @@ export function ExamDashboard({ onClose }: ExamDashboardProps) {
   }
 
   if (section === "breakToListening") {
-    return <SectionBreak section="Listening" sectionNumber={2} onStart={() => setSection("listening")} />;
+    return (
+      <SectionBreak section="Listening" sectionNumber={2} onStart={() => setSection("listening")} />
+    );
   }
 
   if (section === "listening") {
@@ -783,7 +773,9 @@ export function ExamDashboard({ onClose }: ExamDashboardProps) {
   }
 
   if (section === "breakToSpeaking") {
-    return <SectionBreak section="Speaking" sectionNumber={3} onStart={() => setSection("speaking")} />;
+    return (
+      <SectionBreak section="Speaking" sectionNumber={3} onStart={() => setSection("speaking")} />
+    );
   }
 
   if (section === "speaking" && selectedLevel) {
@@ -799,7 +791,9 @@ export function ExamDashboard({ onClose }: ExamDashboardProps) {
   }
 
   if (section === "breakToWriting") {
-    return <SectionBreak section="Writing" sectionNumber={4} onStart={() => setSection("writing")} />;
+    return (
+      <SectionBreak section="Writing" sectionNumber={4} onStart={() => setSection("writing")} />
+    );
   }
 
   if (section === "writing" && selectedLevel) {
