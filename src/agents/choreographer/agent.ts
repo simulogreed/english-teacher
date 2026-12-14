@@ -9,17 +9,19 @@ import { createModel, LOCAL_LLM_TEMPERATURE } from "../shared/model";
 import { buildRouterPrompt } from "./prompts";
 import type { StudentContext } from "./prompts";
 import { makeChoreographerTools } from "./tools";
-import type { ChatCallbacks } from "./tools";
+import type { ActiveRoadmapUnitContext, ChatCallbacks } from "./tools";
 
 const MAX_CHOREOGRAPHER_MESSAGES = 10;
 
 const SUMMARY_TOOLS = new Set([
   "startLesson",
+  "startPracticalLesson",
   "startGrammar",
   "startVocabulary",
   "startQuiz",
   "startRoleplay",
   "startReader",
+  "continueReader",
 ]);
 
 /** База профиля: сборка learner-контекста (F2) живёт в хуке чата, не здесь. */
@@ -32,6 +34,9 @@ export function createChoreographerAgent(
   profileContextFn?: ProfileContextFn,
   chatCallbacks?: ChatCallbacks,
   onFinish?: ToolLoopAgentOnFinishCallback<any>,
+  activeRoadmapUnit?: ActiveRoadmapUnitContext,
+  sourceTopicProvider?: () => string | null,
+  chatIdProvider?: () => string | null,
 ) {
   // Системный промпт роутера собирается из реестра инструментов (prompts/).
   // customPrompt (промт папки) НЕ попадает в инструкции роутера: он не должен
@@ -41,7 +46,15 @@ export function createChoreographerAgent(
   return new ToolLoopAgent({
     model: createModel(modelId),
     instructions,
-    tools: makeChoreographerTools(modelId, chatCallbacks, profileContextFn, customPrompt),
+    tools: makeChoreographerTools(
+      modelId,
+      chatCallbacks,
+      profileContextFn,
+      customPrompt,
+      activeRoadmapUnit,
+      sourceTopicProvider,
+      chatIdProvider,
+    ),
     // Низкая температура: без неё Qwen3-4B на части входов «имитирует»
     // вызов инструмента текстом ("chat({ language: \"english\" })")
     // вместо настоящего tool call. toolChoice: required НЕ использовать:

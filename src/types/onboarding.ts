@@ -25,6 +25,15 @@ export interface IRTQuestion {
   c: number;
 }
 
+/** Ответ на один вопрос: параметры IRT-модели и факт верного ответа. */
+export interface IRTResponse {
+  a: number;
+  b: number;
+  c: number;
+  /** 1 — верный ответ, 0 — неверный. */
+  observed: number;
+}
+
 export interface IRTState {
   theta: number;
   se: number;
@@ -33,6 +42,12 @@ export interface IRTState {
   answeredIds: Set<string>;
   skillBreakdown: Record<SkillCategory, { correct: number; total: number }>;
   thetaHistory: number[];
+  /**
+   * Все ответы ученика — по ним оценка theta пересчитывается как максимум
+   * правдоподобия (см. estimateTheta в src/lib/irt.ts). Раньше оценка
+   * накапливалась шагами, из-за чего систематически завышалась.
+   */
+  responses: IRTResponse[];
 }
 
 export interface OnboardingResult {

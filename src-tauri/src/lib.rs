@@ -1,5 +1,6 @@
 mod db;
 pub mod llm;
+mod paths;
 mod stt;
 
 use tauri::Manager;

@@ -29,6 +29,18 @@ describe("buildRoadmapPrompt: структура, CEFR и домен цели (A
     expect(prompt).toMatch(/at most HALF/i);
   });
 
+  it("для темы из Grammar Path запрещает подменять её другими целями", () => {
+    const sourcePrompt = buildRoadmapPrompt({
+      goal: "изучить грамматическую тему «Глагол to be»",
+      level: "A1",
+      cefrLevel: "A1",
+      sourceTopic: "Глагол to be (Present Simple)",
+    }).replace(/\s+/g, " ");
+    expect(sourcePrompt).toContain("SOURCE GRAMMAR TOPIC");
+    expect(sourcePrompt).toContain("ALL lesson units must stay inside this exact grammar topic");
+    expect(sourcePrompt).toContain("Do NOT replace this topic with travel");
+  });
+
   it("требует русское описание и короткий title без дублей", () => {
     expect(prompt).toMatch(/description .*IN RUSSIAN/i);
     expect(prompt).toMatch(/No duplicate or overlapping topics/i);

@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { useModelContext } from "@/contexts/ModelContext";
-import { llmGenerateObject } from "@/lib/llm/client";
+import { buildPassage } from "@/lib/exam/passageBuilder";
+import { buildListeningBlock } from "@/lib/exam/listeningBuilder";
 import { logger } from "@/lib/logger";
 import { TOPIC_TEMPLATES } from "@/lib/topicDescriptions";
 import { createExamSession, listExamSessions, updateExamResults } from "@/lib/db";
@@ -105,19 +106,12 @@ interface ExamDashboardProps {
 // prompts/toefl-listening.ts (единая папка промптов приложения).
 // Ре-экспорт нужен тесту `tests/unit/components/exam/listeningPrompts.test.ts`.
 export {
-  buildListeningSystemPrompt,
-  buildListeningPrompt,
   pickTopic,
   LECTURE_TOPICS,
   CONVERSATION_TOPICS,
 } from "@/agents/choreographer/prompts/toefl-listening";
 import {
-  buildReadingSystemPrompt,
-  buildReadingPrompt,
-} from "@/agents/choreographer/prompts/toefl-reading";
-import {
-  buildListeningSystemPrompt,
-  buildListeningPrompt,
+  CONVERSATION_TOPICS,
   pickTopic,
   LECTURE_TOPICS,
 } from "@/agents/choreographer/prompts/toefl-listening";
@@ -130,6 +124,16 @@ export function ExamDashboard({ onClose }: ExamDashboardProps) {
   const [section, setSection] = useState<SectionState>("dashboard");
   const [error, setError] = useState<string | null>(null);
   const [readingAnswers, setReadingAnswers] = useState<ReadingAnswers>({});
+  /**
+   * Индекс пассажа, на котором ученик остановился (B1).
+   *
+   * Reading устроен так: первый пассаж виден сразу, второй догенерируется
+   * в фоне. Пока второй не готов, экран Reading размонтируется (ветка
+   * «readingPending»), а когда пассаж доезжает — монтируется заново.
+   * Без этого поля новый экран стартовал с пассажа 1, и ученик проходил
+   * первый пассаж второй раз, а второй так и не видел.
+   */
+  const [readingPassageIndex, setReadingPassageIndex] = useState(0);
   const [listeningAnswers, setListeningAnswers] = useState<ListeningAnswers>({});
   const [speakingResults, setSpeakingResults] = useState<SpeakingTaskResult[]>([]);
   const [writingResults, setWritingResults] = useState<WritingTaskResult[]>([]);
@@ -177,6 +181,82 @@ export function ExamDashboard({ onClose }: ExamDashboardProps) {
   // падает с ~15к до ~4к токенов, а первый пассаж ученик видит сразу.
   // Ошибка одного блока не валит остальные; недостающие Listening-блоки
   // ретраятся с экрана секции (retryListening).
+  /**
+   * Генерирует пассаж Reading с повтором при негодном результате.
+   *
+   * Локальная модель иногда присылает материал, не соответствующий
+   * структуре TOEFL (не 10 вопросов, не 4 варианта ответа). Такой пассаж
+   * ломает экран вопросов, поэтому мы его отбраковываем и пробуем ещё раз
+   * (до 3 попыток). Если все попытки исчерпаны — ошибка уходит наверх,
+   * и ученик видит внятное сообщение вместо сломанного экзамена.
+   */
+  async function generatePassageWithRetry(
+    modelId: string,
+    level: string,
+    passageNum: number,
+    topicsList: string,
+    isStale: () => boolean,
+  ): Promise<TOEFLPassage> {
+    const MAX_ATTEMPTS = 3;
+    let lastError: unknown = null;
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      if (isStale()) throw new Error("Генерация экзамена отменена");
+      try {
+        // Пассаж собирается из ДВУХ запросов (текст → вопросы): одним
+        // большим JSON локальная модель обрывает ответ на середине,
+        // и «починка» такого обрыва давала вопрос с одним вариантом
+        // ответа вместо четырёх. См. src/lib/exam/passageBuilder.ts.
+        return await buildPassage(modelId, level, passageNum, topicsList);
+      } catch (err) {
+        lastError = err;
+        logger.warn("exam", `passage ${passageNum} generation failed (attempt ${attempt})`, err);
+      }
+    }
+    throw new Error(
+      `Не удалось сгенерировать корректный материал Reading (${MAX_ATTEMPTS} попытки). ` +
+        `Последняя ошибка: ${lastError instanceof Error ? lastError.message : String(lastError)}`,
+    );
+  }
+
+  /**
+   * Генерирует Listening-блок с повтором при негодном результате.
+   *
+   * Та же логика, что и для пассажа Reading: блок с вопросом без
+   * четырёх вариантов ответа или с неверным числом correct_ids ломал
+   * экран Listening и подсчёт баллов. Негодный блок отбраковывается,
+   * генерация повторяется (до 3 попыток).
+   */
+  async function generateListeningWithRetry(
+    modelId: string,
+    level: string,
+    blockType: "lecture" | "conversation",
+    existingTopics: string[],
+    isStale: () => boolean,
+  ): Promise<TOEFLListeningBlock> {
+    const MAX_ATTEMPTS = 3;
+    const topic = pickTopic(
+      blockType === "lecture" ? LECTURE_TOPICS : CONVERSATION_TOPICS,
+      existingTopics,
+    );
+    let lastError: unknown = null;
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      if (isStale()) throw new Error("Генерация экзамена отменена");
+      try {
+        // Блок собирается из ДВУХ запросов (транскрипт → вопросы):
+        // одним большим JSON локальная модель обрывает ответ, и вопросы
+        // приходят без части вариантов ответа. См. listeningBuilder.ts.
+        return await buildListeningBlock(modelId, level, blockType, topic);
+      } catch (err) {
+        lastError = err;
+        logger.warn("exam", `listening ${blockType} generation failed (attempt ${attempt})`, err);
+      }
+    }
+    throw new Error(
+      `Не удалось сгенерировать корректный Listening-блок (${MAX_ATTEMPTS} попытки). ` +
+        `Последняя ошибка: ${lastError instanceof Error ? lastError.message : String(lastError)}`,
+    );
+  }
+
   async function runJobs(jobs: ExamJob[], isStale: () => boolean) {
     for (const job of jobs) {
       if (isStale()) return;
@@ -225,9 +305,6 @@ export function ExamDashboard({ onClose }: ExamDashboardProps) {
 
       const topics = TOPIC_TEMPLATES[selectedLevel] || [];
       const topicsList = topics.map((t) => `- ${t.name}: ${t.description}`).join("\n");
-      const readingSystem = buildReadingSystemPrompt(selectedLevel, topicsList);
-      const lectureSystem = buildListeningSystemPrompt(selectedLevel, "lecture");
-      const conversationSystem = buildListeningSystemPrompt(selectedLevel, "conversation");
 
       // Разные темы для двух lecture-блоков: второй промпт получает уже
       // занятую тему и выбирает другую.
@@ -235,11 +312,19 @@ export function ExamDashboard({ onClose }: ExamDashboardProps) {
 
       // 1) Первый пассаж — единственный блокирующий шаг: дальше ученик
       //    читает, а остальные блоки генерируются фоном.
-      const passage1 = await llmGenerateObject<TOEFLPassage>(
+      //
+      // Повтор при негодном пассаже: локальная модель маленькая и
+      // периодически присылает 8 вопросов вместо 10 или вариант ответа
+      // без четвёртой опции. Такая ошибка раньше проходила незамеченной
+      // (схема на текстовом пути проверяла только наличие paragraphs),
+      // и ученик получал сломанный экран вопросов. Теперь такие пассажи
+      // отбраковываются, а экзамен просто перегенерирует материал.
+      const passage1 = await generatePassageWithRetry(
         selectedModelId,
-        "toeflPassageSchema",
-        buildReadingPrompt(selectedLevel, 1),
-        readingSystem,
+        selectedLevel,
+        1,
+        topicsList,
+        isStale,
       );
       if (isStale()) return;
       setTestData({ reading: { passages: [passage1] } });
@@ -251,41 +336,39 @@ export function ExamDashboard({ onClose }: ExamDashboardProps) {
         {
           key: "passage2",
           run: () =>
-            llmGenerateObject<TOEFLPassage>(
-              selectedModelId,
-              "toeflPassageSchema",
-              buildReadingPrompt(selectedLevel, 2),
-              readingSystem,
-            ),
+            generatePassageWithRetry(selectedModelId, selectedLevel, 2, topicsList, isStale),
         },
         {
           key: "lecture1",
           run: () =>
-            llmGenerateObject<TOEFLListeningBlock>(
+            generateListeningWithRetry(
               selectedModelId,
-              "toeflListeningBlockSchema",
-              buildListeningPrompt(selectedLevel, "lecture", []),
-              lectureSystem,
+              selectedLevel,
+              "lecture",
+              [],
+              isStale,
             ),
         },
         {
           key: "lecture2",
           run: () =>
-            llmGenerateObject<TOEFLListeningBlock>(
+            generateListeningWithRetry(
               selectedModelId,
-              "toeflListeningBlockSchema",
-              buildListeningPrompt(selectedLevel, "lecture", [lecture1Topic]),
-              lectureSystem,
+              selectedLevel,
+              "lecture",
+              [lecture1Topic],
+              isStale,
             ),
         },
         {
           key: "conversation",
           run: () =>
-            llmGenerateObject<TOEFLListeningBlock>(
+            generateListeningWithRetry(
               selectedModelId,
-              "toeflListeningBlockSchema",
-              buildListeningPrompt(selectedLevel, "conversation", []),
-              conversationSystem,
+              selectedLevel,
+              "conversation",
+              [],
+              isStale,
             ),
         },
       ];
@@ -334,8 +417,11 @@ export function ExamDashboard({ onClose }: ExamDashboardProps) {
 
   // Section completion handlers
   const handleReadingComplete = useCallback(
-    (answers: ReadingAnswers) => {
+    (answers: ReadingAnswers, lastPassageIndex: number) => {
       setReadingAnswers(answers);
+      // Следующий экран Reading должен открыться на пассаже после
+      // пройденного, а не на первом.
+      setReadingPassageIndex(lastPassageIndex + 1);
       // Второй пассаж не догенерирован — дальше не идём: сначала дозагрузка
       // или ретрай, иначе результат оказался бы за половину Reading.
       const materialReady = (testData?.reading.passages.length ?? 0) >= READING_PASSAGE_COUNT;
@@ -580,6 +666,7 @@ export function ExamDashboard({ onClose }: ExamDashboardProps) {
     setListeningSlots({});
     setPrefetch({ done: false, failed: [] });
     setReadingAnswers({});
+    setReadingPassageIndex(0);
     setListeningAnswers({});
     setSpeakingResults([]);
     setWritingResults([]);
@@ -594,6 +681,7 @@ export function ExamDashboard({ onClose }: ExamDashboardProps) {
       <TOEFLTestScreen
         test={testData.reading}
         readingAnswers={readingAnswers}
+        startAt={readingPassageIndex}
         onExit={() => {
           resetState();
         }}
@@ -641,13 +729,19 @@ export function ExamDashboard({ onClose }: ExamDashboardProps) {
   }
 
   if (section === "breakToListening") {
-    return <SectionBreak section="Listening" onStart={() => setSection("listening")} />;
+    return <SectionBreak section="Listening" sectionNumber={2} onStart={() => setSection("listening")} />;
   }
 
   if (section === "listening") {
     if (listeningBlocks.length >= LISTENING_BLOCK_COUNT) {
       return (
-        <ListeningSectionScreen blocks={listeningBlocks} onComplete={handleListeningComplete} />
+        <ListeningSectionScreen
+          blocks={listeningBlocks}
+          onComplete={handleListeningComplete}
+          onExit={() => {
+            resetState();
+          }}
+        />
       );
     }
     if (!prefetch.done) {
@@ -689,7 +783,7 @@ export function ExamDashboard({ onClose }: ExamDashboardProps) {
   }
 
   if (section === "breakToSpeaking") {
-    return <SectionBreak section="Speaking" onStart={() => setSection("speaking")} />;
+    return <SectionBreak section="Speaking" sectionNumber={3} onStart={() => setSection("speaking")} />;
   }
 
   if (section === "speaking" && selectedLevel) {
@@ -705,7 +799,7 @@ export function ExamDashboard({ onClose }: ExamDashboardProps) {
   }
 
   if (section === "breakToWriting") {
-    return <SectionBreak section="Writing" onStart={() => setSection("writing")} />;
+    return <SectionBreak section="Writing" sectionNumber={4} onStart={() => setSection("writing")} />;
   }
 
   if (section === "writing" && selectedLevel) {

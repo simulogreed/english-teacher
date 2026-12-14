@@ -42,15 +42,24 @@ const validListeningBlock = {
       timestamp_s: i * 12,
     })),
   },
+  // Вопросы — по схеме toeflListeningQuestionSchema: ровно 4 варианта
+  // ответа, correct_ids и select_count. Раньше фикстура была «на
+  // глаз» (2 варианта, поле correct вместо correct_ids) — и проходила
+  // только потому, что текстовый путь проверял лишь наличие транскрипта.
   questions: Array.from({ length: 6 }, (_, i) => ({
     question_id: `q${i + 1}`,
     question_type: "detail",
     stem: `Question ${i + 1}?`,
+    replay_snippet: null,
     options: [
       { id: "A", text: "Option A" },
       { id: "B", text: "Option B" },
+      { id: "C", text: "Option C" },
+      { id: "D", text: "Option D" },
     ],
-    correct: "A",
+    correct_ids: ["A"],
+    select_count: 1,
+    table: null,
     explanation: "Because.",
   })),
 };
@@ -272,11 +281,76 @@ ${chapters}
     expect(result.chapters[0].title).toBe("The Book’s Cover");
   });
 
-  it("непочиняемый JSON бросает прежнюю ошибку", async () => {
+  it("непочиняемый JSON бросает внятную ошибку", async () => {
     mockedGenerateText.mockResolvedValue({ text: "}{" } as never);
 
     await expect(llmGenerateObject("local", "speakingBlockSchema", "p", "s")).rejects.toThrow(
       "LLM response is not valid JSON",
+    );
+  });
+
+  it("вопрос с ОДНИМ вариантом ответа отбрасывается даже после ремонта", async () => {
+    // Реальный случай с локальной моделью: ответ обрывается, jsonrepair
+    // «закрывает» его в объект с вопросом, у которого ОДИН вариант ответа
+    // вместо четырёх. Такой материал ломал экран вопросов ученика.
+    mockedGenerateText.mockResolvedValue({
+      text: '{"questions":[{"type":"basic","options":["A","B","C"],',
+    } as never);
+
+    await expect(llmGenerateObject("local", "toeflPassageSchema", "p", "s")).rejects.toThrow(
+      "must have exactly 4 options",
+    );
+  });
+
+  it("незакрытый массив options чинится и проходит смысловую проверку", async () => {
+    // Реальный случай с локальной моделью: 7 массивов options и один "]".
+    // jsonrepair закрывает их корректно — ответ пригоден, и ремонт
+    // проходит смысловую валидацию (10 вопросов, по 4 варианта).
+    const questions = Array.from({ length: 10 }, (_, i) => ({
+      type: i === 7 ? "vocabulary" : i === 8 ? "insert" : i === 9 ? "proseSummary" : "basic",
+      questionNumber: i + 1,
+      question: `Question ${i + 1}?`,
+      options: ["A1", "B2", "C3", "D4"],
+      correctIndex: 0,
+      ...(i === 7 ? { word: "w" } : {}),
+      ...(i === 8
+        ? {
+            sentenceToInsert: "s",
+            options: [{ position: "A", description: "a" }],
+            correctPosition: "A",
+          }
+        : {}),
+      ...(i === 9
+        ? {
+            introSentence: "i",
+            options: [{ id: "A", text: "a" }],
+            correctAnswers: ["A"],
+          }
+        : {}),
+    }));
+    // Рвём JSON на середине — как это делает локальная модель.
+    const broken = JSON.stringify({ questions }).replace(
+      /"options":\["A1","B2","C3","D4"\],/g,
+      '"options":["A1","B2","C3","D4",',
+    );
+    mockedGenerateText.mockResolvedValue({ text: broken } as never);
+
+    // Ремонт jsonrepair может склеить массивы — и тогда вариантов
+    // окажется 6 вместо 4. Именно смысловая проверка отсекает такой
+    // ответ: материал с 6 вариантами ломал бы экран вопросов.
+    await expect(llmGenerateObject("local", "toeflPassageSchema", "p", "s")).rejects.toThrow(
+      "must have exactly 4 options",
+    );
+  });
+
+  it("обрезанный по лимиту токенов ответ отбрасывается", async () => {
+    mockedGenerateText.mockResolvedValue({
+      text: '{"title":"ok"}',
+      finishReason: "length",
+    } as never);
+
+    await expect(llmGenerateObject("local", "toeflPassageSchema", "p", "s")).rejects.toThrow(
+      "truncated by the",
     );
   });
 

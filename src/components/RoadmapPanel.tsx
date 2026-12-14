@@ -55,6 +55,25 @@ function RoadmapUnitItem({
             {unit.order + 1}. {unit.title}
           </div>
           <div className="text-[11px] text-[#888] line-clamp-2 mt-0.5">{unit.description}</div>
+          {unit.type === "lesson" && (
+            <div className="mt-1">
+              <span
+                className={`inline-flex rounded-full px-1.5 py-0.5 text-[9px] font-medium ${
+                  unit.lessonKind === "practical"
+                    ? "bg-[#f9eaf2] text-[#a23c6d]"
+                    : unit.lessonKind === "review"
+                      ? "bg-[#fff4dc] text-[#8a5a10]"
+                      : "bg-[#eef2fb] text-[#4d67a8]"
+                }`}
+              >
+                {unit.lessonKind === "practical"
+                  ? "Практика"
+                  : unit.lessonKind === "review"
+                    ? "Повторение"
+                    : "Грамматика"}
+              </span>
+            </div>
+          )}
           {isActive && unit.status === "failed" && (
             <div className="mt-1.5 flex flex-wrap items-center gap-2">
               <span className="text-[10px] font-medium text-danger">Генерация не удалась</span>

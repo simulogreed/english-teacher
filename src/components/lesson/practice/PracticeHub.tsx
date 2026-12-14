@@ -193,6 +193,8 @@ interface PracticeHubProps {
   onQuizAdvance: () => void;
   onQuizRetry: () => void;
   onQuizComplete: () => void;
+  /** «Продолжить →» активного квиза: следующий юнит roadmap. */
+  onContinueLesson?: () => void;
   /** Переопределение модели (тесты); по умолчанию — выбранная в Settings. */
   modelId?: string;
 }
@@ -213,6 +215,7 @@ export function PracticeHub({
   onQuizAdvance,
   onQuizRetry,
   onQuizComplete,
+  onContinueLesson,
   modelId,
 }: PracticeHubProps) {
   const model = useContext(ModelContext);
@@ -298,6 +301,7 @@ export function PracticeHub({
             onAdvance={onQuizAdvance}
             onRetry={onQuizRetry}
             onComplete={onQuizComplete}
+            onContinueLesson={onContinueLesson}
             embedded
           />
         );

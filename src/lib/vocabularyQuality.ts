@@ -314,6 +314,19 @@ function exampleHasWord(example: string, word: string): boolean {
 
   const exampleTokens = exampleText.split(" ");
   const wordTokens = wordText.split(" ");
+
+  // «be ready», «be from», «be at home»: в живом примере be превращается в
+  // am/is/are. Требуем форму be + совпадение значимых слов фразы.
+  if (wordTokens[0] === "be" && wordTokens.length > 1) {
+    const beForm = /\b(am|is|are|was|were|be|been|being)\b/u.test(exampleText);
+    if (!beForm) return false;
+    const rest = wordTokens
+      .slice(1)
+      .filter((token) => token.length > 2 && !FUNCTION_WORDS.has(token));
+    return rest.every((token) =>
+      exampleTokens.some((exampleToken) => formMatches(token, exampleToken)),
+    );
+  }
   // Значимые токены фразы; для короткого слова («in», «up») значимых нет.
   const significant = wordTokens.filter((token) => token.length > 2 && !FUNCTION_WORDS.has(token));
   const required = significant.length > 0 ? significant : wordTokens;
@@ -372,12 +385,16 @@ function isRelevant(word: string, index: RelevanceIndex): boolean {
  * (гейт кросс-тенса не применяется). Обратный гейт (Past vs present) не
  * нужен: с past-маркерами в Past-уроке всё в порядке.
  */
-function lessonTense(context: VocabularyContext | undefined): "present" | null {
+function lessonTense(
+  context: VocabularyContext | undefined,
+): "present" | "present_perfect" | null {
   const topic = (context?.topic ?? "").toLowerCase();
   if (!topic) return null;
   const present = /\bpresent\b/.test(topic);
+  const perfect = /perfect/.test(topic);
   const past = /\bpast\b/.test(topic);
-  return present && !past ? "present" : null;
+  if (present && !past) return perfect ? "present_perfect" : "present";
+  return null;
 }
 
 export function sanitizeVocabulary<T extends VocabularyWordInput>(
@@ -415,12 +432,28 @@ export function sanitizeVocabulary<T extends VocabularyWordInput>(
       continue;
     }
     const wordText = normalizeText(word);
-    const isSingle = wordText.split(" ").length === 1;
-    if (
-      (isSingle && FUNCTION_WORDS.has(wordText)) ||
-      GRAMMAR_LABEL_RE.test(word) ||
-      word.includes(" + ")
-    ) {
+    const isSingle = word.trim().split(/\s+/u).length === 1;
+    // «be ready» — валидная фраза, хотя начинается с be. Грамматическим
+    // ярлыком считаем только одиночное служебное слово или мета-описание
+    // вида "negative sentence", "subject + verb".
+    const wordTokens = wordText.split(" ").filter(Boolean);
+    const significantTokens = wordTokens.filter(
+      (token) => token.length > 2 && !FUNCTION_WORDS.has(token),
+    );
+    const firstToken = wordTokens[0] ?? "";
+    const isBePhrase = firstToken === "be" && wordTokens.length >= 2;
+    const isGrammarLabel =
+      !isBePhrase &&
+      ((isSingle && GRAMMAR_LABEL_RE.test(word)) ||
+        (!isSingle && significantTokens.length === 0) ||
+        /^(not|do|does|did|subject|object|verb|sentence|negative|positive|affirmative|form|structure|rule)$/i.test(
+          firstToken,
+        ) ||
+        /\b(subject|object|sentence|negative|positive|affirmative|structure|rule)\b/i.test(word) ||
+        // «been working», «has finished»: вспомогательный + причастие — это
+        // грамматическая конструкция, а не словарная единица.
+        /^(?:been|being|has|had|is|are|was|were|will|would|do|does|did)\b/i.test(word));
+    if ((isSingle && FUNCTION_WORDS.has(wordText)) || isGrammarLabel || word.includes(" + ")) {
       removed.push(`«${word}»: служебное слово или грамматический ярлык`);
       continue;
     }
@@ -433,9 +466,14 @@ export function sanitizeVocabulary<T extends VocabularyWordInput>(
       continue;
     }
     // Кросс-тенс (F7-AC-1): past-маркеры недопустимы в Present-уроке.
-    if (tense === "present") {
+    if (tense === "present" || tense === "present_perfect") {
       const examplePast = PAST_MARKERS_RE.test(normalizeText(example));
-      const wordPast = wordText.split(" ").some((token) => IRREGULAR_PAST_FORMS.has(token));
+      // В Present Perfect причастия (found, seen, written, lost) — целевой
+      // материал урока: «have found» — это не Past Simple. Отбрасываем V2-слова
+      // только там, где тема их не содержит (Present Simple/Continuous).
+      const wordPast =
+        tense === "present" &&
+        wordText.split(" ").some((token) => IRREGULAR_PAST_FORMS.has(token));
       if (examplePast || wordPast) {
         removed.push(`«${word}»: past-форма или маркер в Present-уроке`);
         continue;

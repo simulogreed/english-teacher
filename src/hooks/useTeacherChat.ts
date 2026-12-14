@@ -95,6 +95,22 @@ export function extractQuizFromMessage(message: ChoreographerMessage): QuizQuest
         }
       }
     }
+    // startPracticalLesson — тоже synthetic message с nested parts.
+    if (part.type === "tool-startPracticalLesson" && part.state === "output-available") {
+      const subMessage = part.output as { parts?: unknown[] } | null;
+      if (subMessage?.parts) {
+        for (const subPart of subMessage.parts as Array<{
+          type: string;
+          state?: string;
+          output?: unknown;
+        }>) {
+          if (subPart.type === "tool-generateQuiz" && subPart.state === "output-available") {
+            const data = subPart.output as { questions: QuizQuestion[] };
+            if (data?.questions?.length) return data.questions;
+          }
+        }
+      }
+    }
     // startQuiz — check nested parts first, then fallback to flat
     if (part.type === "tool-startQuiz" && part.state === "output-available") {
       const subMessage = part.output as unknown as { parts?: unknown[] } | null;
@@ -228,6 +244,8 @@ export interface UseTeacherChatOptions {
   roadmapContext?: string | null;
   onRoadmapCreated?: (roadmap: Roadmap) => void;
   getActiveRoadmap?: () => Roadmap | null;
+  /** Тема, выбранная в профиле кнопкой «Изучить»: детерминированный goal roadmap. */
+  getSourceTopic?: () => string | null;
   /** Вызывается при сбое стрима с понятным сообщением (см. failureMessage.ts). */
   onChatError?: (message: string) => void;
   /**
@@ -268,6 +286,7 @@ export function useTeacherChat({
   roadmapContext,
   onRoadmapCreated,
   getActiveRoadmap,
+  getSourceTopic,
   onChatError,
   onReplySettled,
   onLessonStart,
@@ -398,6 +417,8 @@ export function useTeacherChat({
   onRoadmapCreatedRef.current = onRoadmapCreated;
   const getActiveRoadmapRef = useRef(getActiveRoadmap);
   getActiveRoadmapRef.current = getActiveRoadmap;
+  const getSourceTopicRef = useRef(getSourceTopic);
+  getSourceTopicRef.current = getSourceTopic;
   const onChatErrorRef = useRef(onChatError);
   onChatErrorRef.current = onChatError;
   const onReplySettledRef = useRef(onReplySettled);
@@ -488,6 +509,20 @@ export function useTeacherChat({
     const profile = profileContext
       ? { ...profileContext, learner: learnerRef.current ?? undefined }
       : undefined;
+    const activeUnit =
+      getActiveRoadmapRef
+        .current?.()
+        ?.units.find((unit) => unit.status === "in_progress" || unit.status === "failed") ??
+      undefined;
+    const activeUnitContext = activeUnit
+      ? {
+          title: activeUnit.title,
+          description: activeUnit.description,
+          suggestedTopics: activeUnit.suggestedTopics,
+          type: activeUnit.type === "intro" ? ("intro" as const) : ("lesson" as const),
+          lessonKind: activeUnit.lessonKind,
+        }
+      : undefined;
     return createChoreographerAgent(
       modelIdRef.current,
       customPromptRef.current,
@@ -557,6 +592,12 @@ export function useTeacherChat({
           }
         },
       },
+      undefined,
+      activeUnitContext,
+      () => getSourceTopicRef.current?.() ?? null,
+      // Привязка книги к чату: startReader пишет chatId, continueReader
+      // продолжает книгу этого чата, а не просто последнюю активную.
+      () => chatIdRef.current ?? null,
     );
   }, []);
 
@@ -741,6 +782,12 @@ export function useTeacherChat({
           }
           onLessonStartRef.current?.(lessonContextRef.current.topic);
         }
+        if (part.type === "tool-startPracticalLesson" && part.state === "output-available") {
+          if ("input" in part) {
+            lessonContextRef.current.topic = (part.input as { topic?: string }).topic ?? "";
+          }
+          onLessonStartRef.current?.(lessonContextRef.current.topic);
+        }
         // startGrammar — фиксируем тему урока
         if (part.type === "tool-startGrammar" && part.state === "output-available") {
           if ("input" in part) {
@@ -769,6 +816,7 @@ export function useTeacherChat({
               title: string;
               description: string;
               type?: "intro" | "lesson" | "test";
+              lessonKind?: "grammar" | "practical" | "review";
               suggestedTopics: string[];
             }>;
           };

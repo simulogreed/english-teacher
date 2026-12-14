@@ -187,7 +187,7 @@ describe("sanitizeGrammarLesson: фактические ошибки", () => {
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.lesson.commonMistakes).toEqual([]);
+    expect(result.lesson.commonMistakes).toBeUndefined();
     expect(result.removed.join(" ")).toMatch(/исправление совпадает с ошибкой/);
   });
 });
@@ -202,5 +202,47 @@ describe("sanitizeGrammarLesson: валидный урок", () => {
     if (!result.ok) return;
     expect(result.removed).toEqual([]);
     expect(result.lesson).toEqual(lesson);
+  });
+});
+
+// ─── F8: согласование формулы с подлежащими ─────────────────────
+import {
+  formulaAgreementIssue,
+  formulaLooksLikeProse,
+  sanitizeGrammarLesson,
+} from "@/lib/lessonQuality";
+
+describe("formulaAgreementIssue (F8)", () => {
+  it("ловит are после singular-местоимений", () => {
+    expect(formulaAgreementIssue("I/He/She/We/They are going to + verb")).toContain(
+      "не согласуется",
+    );
+    expect(formulaAgreementIssue("He are ready")).toContain("не согласуется");
+  });
+
+  it("принимает корректные формулы", () => {
+    expect(formulaAgreementIssue("Subject + am/is/are + going to + verb")).toBeNull();
+    expect(formulaAgreementIssue("He/She/It + is + verb-ing")).toBeNull();
+    expect(formulaAgreementIssue("We/You/They + are + verb-ing")).toBeNull();
+    expect(formulaAgreementIssue("I + am + ready")).toBeNull();
+  });
+});
+
+describe("formulaLooksLikeProse (F8)", () => {
+  it("ловит подмену формулы описанием употребления", () => {
+    expect(
+      formulaLooksLikeProse(
+        "Present Perfect Simple — без указания времени (например, 'I have seen him') vs. Present Perfect Continuous — с указанием продолжительности",
+      ),
+    ).toBe(true);
+    expect(formulaLooksLikeProse("Simple — часто без артиклей, Continuous — с артиклём")).toBe(
+      true,
+    );
+  });
+
+  it("принимает курированные формулы с русскими метапеременными", () => {
+    expect(formulaLooksLikeProse("Subject + V2 (-ed) — для всех лиц и чисел")).toBe(false);
+    expect(formulaLooksLikeProse("Did + subject + начальная форма?")).toBe(false);
+    expect(formulaLooksLikeProse("Subject + have/has + past participle")).toBe(false);
   });
 });

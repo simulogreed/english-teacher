@@ -13,14 +13,37 @@
 export interface VocabularyPromptVars {
   topic: string;
   level: string;
+  /** Конкретный scope юнита: не даёт подобрать слова «вообще по теме». */
+  description?: string;
+  /** Выжимка грамматики урока: примеры должны использовать именно её. */
+  grammarContext?: string;
 }
 
-export function buildVocabularyPrompt({ topic, level }: VocabularyPromptVars): string {
-  const cefr = level === "beginner" ? "A1–A2" : level === "advanced" ? "C1" : "B1–B2";
+function vocabularyLevelBand(level: string): "beginner" | "intermediate" | "advanced" {
+  const upper = level.toUpperCase();
+  if (upper === "A1" || upper === "A2" || level === "beginner") return "beginner";
+  if (upper === "C1" || upper === "C2" || level === "advanced") return "advanced";
+  return "intermediate";
+}
+
+export function buildVocabularyPrompt({
+  topic,
+  level,
+  description,
+  grammarContext,
+}: VocabularyPromptVars): string {
+  const band = vocabularyLevelBand(level);
+  const cefr = band === "beginner" ? "A1–A2" : band === "advanced" ? "C1–C2" : "B1–B2";
+  const scopeBlock = description
+    ? `\nLESSON SCOPE: ${description}\nChoose only words that a student needs to speak about this exact scope.\n`
+    : "";
+  const grammarBlock = grammarContext
+    ? `\nLESSON GRAMMAR (use it naturally in examples): ${grammarContext}\n`
+    : "";
 
   return `You are a warm English tutor choosing vocabulary for a ${level}-level Russian-speaking student (CEFR ${cefr}).
 
-TOPIC: "${topic}"
+TOPIC: "${topic}"${scopeBlock}${grammarBlock}
 
 ## WHAT TO PUT IN THE LIST
 
@@ -28,6 +51,11 @@ TOPIC: "${topic}"
 - \`word\` — a real English word or a stable collocation ("luggage", "book a ticket", "look after").
 - The word MUST carry meaning on its own. It must NEVER be a grammar label, a pattern or a function word.
   FORBIDDEN as \`word\`: "not", "do not", "does not", "didn't", "be", "have" (as an auxiliary), "a"/"an"/"the", "subject", "object", "verb", "sentence", "negative sentence", "positive sentence", "question form", "affirmative", "structure", "rule", "subject + does not + verb", anything containing " + ".
+- NEVER list an auxiliary construction as a word: "been working", "has finished", "was going", "is reading". These are grammar forms, not vocabulary.
+  BAD: { "word": "been working", "translation": "работает" }
+  GOOD: { "word": "project", "translation": "проект" }
+- When the lesson is a GRAMMAR lesson, take the meaningful content words from the lesson examples/topic
+  (homework, keys, project, movie, sunset) — the grammar form itself is taught by the rule card, not by the word list.
   Function words and auxiliaries are allowed only when the lesson is explicitly about them — here it is not.
 - \`translation\` — natural Russian, exactly the meaning of the word, no added details and no explanations.
 - \`example\` — ONE short English sentence that:
@@ -37,7 +65,7 @@ TOPIC: "${topic}"
   - invents no facts or details (no footballs, cities or names that the sentence does not need).
 - \`partOfSpeech\` — exactly one of: noun, verb, adjective, adverb, phrase.
 - No duplicates, including forms of the same lemma (do not list both "work" and "works").
-- Match the CEFR level: ${level === "beginner" ? "everyday concrete words a beginner meets immediately; no idioms." : level === "advanced" ? "precise, less frequent words and natural collocations; no basic beginner words." : "useful everyday and work/travel words, a few collocations; no rare idioms."}
+- Match the CEFR level: ${band === "beginner" ? "everyday concrete words a beginner meets immediately; no idioms." : band === "advanced" ? "precise, less frequent words and natural collocations; no basic beginner words." : "useful everyday and work/travel words, a few collocations; no rare idioms."}
 
 ## EXAMPLE OUTPUT (topic "Travel", A2, Present Simple)
 

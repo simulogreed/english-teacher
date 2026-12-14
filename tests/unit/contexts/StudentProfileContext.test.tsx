@@ -133,7 +133,7 @@ beforeEach(() => {
 });
 
 describe("StudentProfileContext: гонка загрузки и сохранения", () => {
-  it("демо-профиль не сохраняется, пока загрузка из БД не завершилась", async () => {
+  it("до загрузки из БД профиль пуст и ничего не сохраняется", async () => {
     let resolveDb!: (rows: unknown[][]) => void;
     dbProfileRows = new Promise((resolve) => {
       resolveDb = resolve;
@@ -145,8 +145,10 @@ describe("StudentProfileContext: гонка загрузки и сохранен
       </StudentProfileProvider>,
     );
 
-    // БД ещё не ответила: демо-профиль виден только в памяти
-    expect(screen.getByTestId("streak").textContent).toBe("47");
+    // БД ещё не ответила: профиль ПУСТОЙ. Раньше здесь показывался
+    // демо-профиль («Alex Kim», 47 дней серии) — новый пользователь видел
+    // чужие данные, и они затем записывались в БД и localStorage.
+    expect(screen.getByTestId("streak").textContent).toBe("0");
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
     expect(dbRunCalls()).toHaveLength(0);
 
@@ -156,11 +158,10 @@ describe("StudentProfileContext: гонка загрузки и сохранен
     });
 
     await waitFor(() => expect(screen.getByTestId("streak").textContent).toBe("3"));
-    // после завершения загрузки сохраняются реальные данные, не демо-дефолт
+    // после завершения загрузки сохраняются реальные данные
     await waitFor(() => {
       const saved = localStorage.getItem(STORAGE_KEY);
       expect(saved).toContain('"streakDays":3');
-      expect(saved).not.toContain('"streakDays":47');
     });
   });
 

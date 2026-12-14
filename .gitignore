@@ -4,6 +4,13 @@ node_modules
 # Build output
 dist/
 .vite/
+.vite-cache/
+
+# Rust / Tauri build artifacts (several GB)
+src-tauri/target/
+
+# Release artifacts — publish binaries via GitHub Releases, never commit them
+release/
 
 # Test coverage
 coverage/
@@ -40,6 +47,21 @@ src-tauri/resources/stt/
 
 # Vocabulary-seeder response cache (scripts/seed-vocab.mjs) — never commit
 .seed-cache/
+
+# Scratch space for local probes and the UI harness
+tmp-probe/
+tmp-ui-harness/
+
+# One-off probe/debug scripts — they need a local llama-server and write into tmp-probe/
+scripts/probe_*.ts
+scripts/debug_*.mjs
+scripts/run_roadmap_audit.mjs
+
+# Internal audit notes (generated locally, not part of the public docs)
+AUDIT_*.md
+
+# Local-only vitest config
+vitest.local.config.ts
 
 # Editor/IDE
 .idea/

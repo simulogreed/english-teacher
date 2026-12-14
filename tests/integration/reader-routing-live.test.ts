@@ -48,11 +48,18 @@ describe.skipIf(!live)("startReader routing (локальная LLM)", () => {
   it.each([
     "прочитай книгу про детектива",
     "хочу graded reader про путешествие",
-    "new story chapter",
   ])(
     "%s → startReader",
     async (message) => {
       expect((await route(message)).toolName).toBe("startReader");
+    },
+    180_000,
+  );
+
+  it.each(["продолжи книгу", "следующая глава", "new story chapter", "next chapter"])(
+    "%s → continueReader, не startReader",
+    async (message) => {
+      expect((await route(message)).toolName).toBe("continueReader");
     },
     180_000,
   );
@@ -68,6 +75,7 @@ describe.skipIf(!live)("startReader routing (локальная LLM)", () => {
         "роутер не выбрал ни инструмента, ни ответа — проверка «не startReader» ничего не доказывает",
       ).toBeTruthy();
       expect(toolName).not.toBe("startReader");
+      expect(toolName).not.toBe("continueReader");
     },
     180_000,
   );

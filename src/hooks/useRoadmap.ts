@@ -8,6 +8,7 @@ import {
   LOCAL_USER_ID,
 } from "@/lib/db";
 import { logger } from "@/lib/logger";
+import { inferRoadmapLessonKind } from "@/lib/roadmapNormalize";
 
 const ROADMAPS_STORAGE_KEY = "kaginari_roadmaps";
 
@@ -18,6 +19,14 @@ function normalizeRoadmapUnits(units: RoadmapUnit[]): RoadmapUnit[] {
     .map((u, i) => ({
       ...u,
       type: (u.type ?? "lesson") as RoadmapUnitType,
+      lessonKind:
+        u.lessonKind ??
+        inferRoadmapLessonKind({
+          title: u.title,
+          description: u.description,
+          suggestedTopics: u.suggestedTopics,
+          type: u.type,
+        }),
       order: i,
     }));
 }
@@ -58,7 +67,14 @@ export function formatRoadmapContext(roadmap: Roadmap): string {
             : u.status === "failed"
               ? "[FAILED — предыдущая генерация не удалась, нужен повтор]"
               : "[PENDING]";
-      const typeTag = u.type === "intro" ? " [intro]" : "";
+      const typeTag =
+        u.type === "intro"
+          ? " [intro]"
+          : u.lessonKind === "practical"
+            ? " [practical]"
+            : u.lessonKind === "review"
+              ? " [review]"
+              : " [grammar]";
       return `${u.order + 1}. ${statusIcon} "${u.title}" — ${u.description}${typeTag}`;
     })
     .join("\n");
@@ -67,7 +83,11 @@ export function formatRoadmapContext(roadmap: Roadmap): string {
     ? `\n\nТЕКУЩИЙ ЮНИТ: "${activeUnit.title}" — ${activeUnit.description}${
         activeUnit.type === "intro"
           ? "\nТип: intro — вызови startIntro: короткое тёплое введение (3-4 предложения на русском, как будто ученику 5 лет), без правил и примеров."
-          : `\nТип: lesson — полный урок (правило + слова + практика с квизом). Рекомендуемые темы: ${activeUnit.suggestedTopics.length > 0 ? activeUnit.suggestedTopics.join(", ") : "нет"}.`
+          : activeUnit.lessonKind === "practical"
+            ? `\nТип: practical — вызови startPracticalLesson: функциональный урок под реальную ситуацию (фразы, диалог, коммуникативная задача + квиз). Рекомендуемые темы: ${activeUnit.suggestedTopics.length > 0 ? activeUnit.suggestedTopics.join(", ") : "нет"}.`
+            : activeUnit.lessonKind === "review"
+              ? `\nТип: review — вызови startPracticalLesson в режиме повторения: смешанная практика без новой теории. Рекомендуемые темы: ${activeUnit.suggestedTopics.length > 0 ? activeUnit.suggestedTopics.join(", ") : "нет"}.`
+              : `\nТип: grammar — вызови startLesson: правило + слова + практика с квизом. Рекомендуемые темы: ${activeUnit.suggestedTopics.length > 0 ? activeUnit.suggestedTopics.join(", ") : "нет"}.`
       }`
     : "\n\nВсе юниты завершены или план только создан.";
 
@@ -158,10 +178,21 @@ export function useRoadmap() {
       const sortedUnits = [...roadmap.units].sort((a, b) => a.order - b.order);
 
       // Normalize unit types: preserve AI-assigned type, fallback for missing
-      const typedUnits = sortedUnits.map((u, i) => ({
-        ...u,
-        type: (u.type ?? (i === 0 ? "intro" : "lesson")) as RoadmapUnitType,
-      }));
+      const typedUnits = sortedUnits.map((u, i) => {
+        const type = (u.type ?? (i === 0 ? "intro" : "lesson")) as RoadmapUnitType;
+        return {
+          ...u,
+          type,
+          lessonKind:
+            u.lessonKind ??
+            inferRoadmapLessonKind({
+              title: u.title,
+              description: u.description,
+              suggestedTopics: u.suggestedTopics,
+              type,
+            }),
+        };
+      });
 
       const hasAnyInProgress = typedUnits.some((u) => u.status === "in_progress");
 

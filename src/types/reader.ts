@@ -5,6 +5,7 @@
  */
 
 import type { ReaderLevel } from "@/lib/reader/level";
+import type { ReaderLearningFocus } from "@/lib/reader/learningFocus";
 
 export type ReaderStatus = "active" | "completed";
 
@@ -28,6 +29,11 @@ export interface ReaderChapterPlan {
 export interface ReaderPlan {
   chapters: ReaderChapterPlan[];
   people: ReaderPerson[];
+  /**
+   * Учебный фокус, выбранный на старте книги (темы в работе/освоенные).
+   * Хранится в JSON-плане, чтобы следующие главы держали тот же фокус.
+   */
+  learningFocus?: ReaderLearningFocus;
 }
 
 /** Термин накопительного глоссария книги. */
@@ -108,6 +114,12 @@ export interface ReaderLibraryItem {
   chapterCount: number;
   status: ReaderStatus;
   updatedAt: string;
+  /**
+   * Чат, в котором книга создана (null — книги до привязки/вне чата).
+   * Нужен continueReader: из чата продолжается «своя» книга, а не просто
+   * последняя активная у пользователя.
+   */
+  chatId?: string | null;
 }
 
 export interface ReaderChapterInput {

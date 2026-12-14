@@ -75,6 +75,30 @@ describe("ReaderCard: generating", () => {
     }
   });
 
+  it("continueReader: фазы «пишем следующую главу → проверяем», без «План книги»", () => {
+    vi.useFakeTimers();
+    try {
+      render(
+        <ReaderCard
+          result={{ generating: true, mode: "continue", topic: "The Lost Key" }}
+        />,
+      );
+      const card = screen.getByTestId("reader-card");
+      expect(card).toHaveAttribute("data-mode", "continue");
+      expect(screen.getByText("Пишем следующую главу…")).toBeInTheDocument();
+      expect(screen.queryByText("План книги…")).toBeNull();
+      expect(screen.getByText("The Lost Key")).toHaveAttribute("lang", "en");
+
+      act(() => vi.advanceTimersByTime(59_000));
+      expect(screen.getByText("Пишем следующую главу…")).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(1_000));
+      expect(screen.getByText("Проверяем и сохраняем…")).toBeInTheDocument();
+      expect(card).toHaveAttribute("data-phase", "1");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("skeleton уважает reduced motion", () => {
     render(<ReaderCard result={{ generating: true }} />);
 
@@ -96,12 +120,12 @@ describe("ReaderCard: ready", () => {
       "en",
     );
     expect(screen.getByText("8 глав")).toBeInTheDocument();
-    const peopleButton = screen.getByRole("button", { name: "People (2)" });
+    const peopleButton = screen.getByRole("button", { name: "Персонажи (2)" });
     expect(peopleButton).toBeInTheDocument();
     expect(peopleButton.className).toContain("focus-visible:ring-2");
     expect(peopleButton.className).toContain("motion-reduce:transition-none");
     expect(screen.getByText("Глава 1 из 8")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Open reader" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Открыть книгу" })).toBeInTheDocument();
 
     const progress = screen.getByRole("progressbar", { name: "Прогресс чтения" });
     expect(progress).toHaveAttribute("aria-valuemin", "0");
@@ -116,6 +140,29 @@ describe("ReaderCard: ready", () => {
     expect(filled[0]).not.toHaveAttribute("style");
   });
 
+  it("показывает учебный фокус книги из плана", async () => {
+    fetchReaderDb.mockResolvedValue(
+      content({
+        plan: {
+          chapters: [],
+          people: [],
+          learningFocus: {
+            currentTopics: ["Present Perfect"],
+            masteredTopics: ["Past Simple"],
+            weakAreas: [],
+            goals: [],
+            activeTargets: ["Present Perfect"],
+            omittedCurrentTopics: 0,
+            omittedMasteredTopics: 0,
+            hasProfile: true,
+          },
+        },
+      }),
+    );
+    render(<ReaderCard result={{ readerId: "r1" }} />);
+    expect(await screen.findByText(/Фокус:/)).toHaveTextContent("Present Perfect");
+  });
+
   it("loading-скелетон помечен data-state=loading и aria-busy", () => {
     fetchReaderDb.mockReturnValue(new Promise(() => {}));
     render(<ReaderCard result={{ readerId: "r1" }} />);
@@ -126,11 +173,11 @@ describe("ReaderCard: ready", () => {
     expect(card).toHaveAttribute("aria-busy", "true");
   });
 
-  it("CTA «Open reader» на первой главе, «Continue · гл. N» — дальше", async () => {
+  it("CTA «Открыть книгу» на первой главе, «Продолжить · гл. N» — дальше", async () => {
     fetchReaderDb.mockResolvedValue(content({ currentChapter: 3 }));
     render(<ReaderCard result={{ readerId: "r1" }} />);
 
-    expect(await screen.findByRole("button", { name: "Continue · гл. 3" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Продолжить · гл. 3" })).toBeInTheDocument();
   });
 
   it("CTA вызывается кликом и с клавиатуры (Enter/Space)", async () => {
@@ -139,7 +186,7 @@ describe("ReaderCard: ready", () => {
     const user = userEvent.setup();
     render(<ReaderCard result={{ readerId: "r1" }} onOpen={onOpen} />);
 
-    const cta = await screen.findByRole("button", { name: "Open reader" });
+    const cta = await screen.findByRole("button", { name: "Открыть книгу" });
     expect(cta).toHaveAttribute("data-reader-trigger", "r1");
     expect(cta.className).toContain("focus-visible:ring-2");
     expect(cta.className).toContain("motion-reduce:transition-none");
@@ -159,7 +206,7 @@ describe("ReaderCard: ready", () => {
     const user = userEvent.setup();
     render(<ReaderCard result={{ readerId: "r1" }} />);
 
-    const button = await screen.findByRole("button", { name: "People (2)" });
+    const button = await screen.findByRole("button", { name: "Персонажи (2)" });
     expect(button).toHaveAttribute("aria-expanded", "false");
     const panelId = button.getAttribute("aria-controls");
     expect(panelId).toBeTruthy();
@@ -202,11 +249,11 @@ describe("ReaderCard: ready", () => {
 });
 
 describe("ReaderCard: completed", () => {
-  it("показывает «Read again» и success-акцент", async () => {
+  it("показывает «Перечитать» и success-акцент", async () => {
     fetchReaderDb.mockResolvedValue(content({ status: "completed", currentChapter: 8 }));
     render(<ReaderCard result={{ readerId: "r1" }} />);
 
-    expect(await screen.findByRole("button", { name: "Read again" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Перечитать" })).toBeInTheDocument();
     const card = screen.getByTestId("reader-card");
     expect(card).toHaveAttribute("data-state", "completed");
     expect(card.querySelector(".bg-success")).not.toBeNull();

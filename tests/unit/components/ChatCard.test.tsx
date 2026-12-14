@@ -293,8 +293,8 @@ vi.mock("@/components/reader/ReaderView", () => ({
 vi.mock("@/components/ChatInput", () => ({
   ChatInput: () => <div data-testid="chat-input" />,
 }));
-vi.mock("@/components/EmptyState", () => ({
-  EmptyState: () => <div data-testid="empty-state" />,
+vi.mock("@/components/PersonalizedEmptyState", () => ({
+  PersonalizedEmptyState: () => <div data-testid="empty-state" />,
 }));
 
 import { ChatCard } from "@/components/ChatCard";

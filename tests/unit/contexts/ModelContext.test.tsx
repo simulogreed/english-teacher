@@ -180,6 +180,7 @@ describe("ModelContext: здоровье llama-server", () => {
     });
     expect(handle.health).toEqual({
       ready: true,
+      error: null,
       busyRestarting: false,
       restartMessage: null,
     });

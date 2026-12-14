@@ -62,6 +62,18 @@ export interface ProfileStats {
   accuracy: number;
   levelGrowth: string;
   growthPeriod: string;
+  /**
+   * Число завершённых попыток квиза — знаменатель для расчёта accuracy.
+   *
+   * Раньше знаменателем был `cefr.completedTopics` (число освоенных тем), но
+   * он растёт только при успешном прохождении. Проваленные попытки в
+   * среднем не учитывались: после трёх успехов и пяти провалов accuracy
+   * «съедала» 20 процентных пунктов и больше не менялась.
+   *
+   * Необязательное поле: у legacy-профилей его нет — там знаменателем
+   * остаётся completedTopics (см. accuracyDenominator в useProfileSync.ts).
+   */
+  quizAttempts?: number;
 }
 
 export type StudentGender = "male" | "female" | "unspecified";

@@ -36,6 +36,15 @@ export function WritingSectionScreen({ level, onComplete, onExit }: WritingSecti
   const [task2Data, setTask2Data] = useState<WritingBlock | null>(null);
   const [task1Essay, setTask1Essay] = useState("");
   const [task2Essay, setTask2Essay] = useState("");
+  /**
+   * Результат Task 1 (B6).
+   *
+   * Раньше он клался в `window.__writingTask1Result` — глобальное
+   * состояние окна: значение переживало размонтирование компонента и
+   * могло утечь в другой экземпляр секции. Теперь результат живёт
+   * в состоянии компонента рядом с остальными данными секции.
+   */
+  const [task1Result, setTask1Result] = useState<WritingTaskResult | null>(null);
   const [timer, setTimer] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -151,13 +160,13 @@ export function WritingSectionScreen({ level, onComplete, onExit }: WritingSecti
 
     setTask1Essay("");
     setTask2Essay("");
+    setTask1Result(result);
     if (task2Data) {
       setTimer(task2Data.timing.writing_sec);
       setPhase("task2_writing");
       setTimeout(() => textareaRef.current?.focus(), 100);
     }
 
-    window.__writingTask1Result = result;
   }
 
   async function submitTask2() {
@@ -171,7 +180,6 @@ export function WritingSectionScreen({ level, onComplete, onExit }: WritingSecti
     } catch {
       score = createFallbackWritingScore("academic_discussion", wc);
     }
-    const result1 = window.__writingTask1Result;
     const result2: WritingTaskResult = {
       task_id: "task_2",
       task_type: "academic_discussion",
@@ -181,7 +189,7 @@ export function WritingSectionScreen({ level, onComplete, onExit }: WritingSecti
       score,
     };
 
-    onComplete([result1, result2].filter(Boolean) as WritingTaskResult[]);
+    onComplete([task1Result, result2].filter(Boolean) as WritingTaskResult[]);
   }
 
   async function scoreWriting(
@@ -198,7 +206,7 @@ export function WritingSectionScreen({ level, onComplete, onExit }: WritingSecti
       scoringPrompt,
       WRITING_SCORING_SYSTEM,
     );
-    return result;
+    return normalizeWritingScore(result, block.task_type);
   }
 
   const currentEssay = phase === "task1_writing" ? task1Essay : task2Essay;
@@ -238,6 +246,12 @@ export function WritingSectionScreen({ level, onComplete, onExit }: WritingSecti
     return (
       <div className="flex-1 flex flex-col min-h-0 bg-white">
         <div className="h-[52px] px-4 flex items-center justify-between shrink-0 border-b border-[#ebebeb] bg-[#1E3A5F] text-white">
+          <button
+            onClick={onExit}
+            className="text-[11px] opacity-70 hover:opacity-100 transition-opacity"
+          >
+            ← Выход
+          </button>
           <div className="text-[10px] opacity-60 tracking-wider uppercase">
             WRITING · Task 1 of 2 · READING
           </div>
@@ -275,6 +289,12 @@ export function WritingSectionScreen({ level, onComplete, onExit }: WritingSecti
     return (
       <div className="flex-1 flex flex-col min-h-0 bg-white">
         <div className="h-[52px] px-4 flex items-center justify-between shrink-0 border-b border-[#ebebeb] bg-[#9B2335] text-white">
+          <button
+            onClick={onExit}
+            className="text-[11px] opacity-70 hover:opacity-100 transition-opacity"
+          >
+            ← Выход
+          </button>
           <div className="text-[10px] opacity-80 tracking-wider uppercase">
             WRITING · Task 1 of 2 · INTEGRATED ESSAY
           </div>
@@ -341,10 +361,18 @@ export function WritingSectionScreen({ level, onComplete, onExit }: WritingSecti
               />
             </div>
             <div className="px-4 py-3 border-t border-[#ebebeb] bg-[#FAFAF8] flex justify-between items-center">
-              <div className="text-[11px] text-[#a0a09b]">150-225 words recommended</div>
+              <div className="text-[11px] text-[#a0a09b]">
+                {150}-225 words recommended
+                {wordCount < (task1Data?.timing.min_words ?? 150) && (
+                  <span className="text-[#9B2335]">
+                    {" "}
+                    · need {Math.max(0, (task1Data?.timing.min_words ?? 150) - wordCount)} more
+                  </span>
+                )}
+              </div>
               <button
                 onClick={submitTask1}
-                disabled={wordCount < 10}
+                disabled={wordCount < (task1Data?.timing.min_words ?? 150)}
                 className="px-5 py-2 bg-[#1a1a18] text-white rounded-lg text-[13px] font-semibold hover:bg-[#333] disabled:opacity-40"
               >
                 Submit & Continue to Task 2 →
@@ -361,6 +389,12 @@ export function WritingSectionScreen({ level, onComplete, onExit }: WritingSecti
     return (
       <div className="flex-1 flex flex-col min-h-0 bg-white">
         <div className="h-[52px] px-4 flex items-center justify-between shrink-0 border-b border-[#ebebeb] bg-[#9B2335] text-white">
+          <button
+            onClick={onExit}
+            className="text-[11px] opacity-70 hover:opacity-100 transition-opacity"
+          >
+            ← Выход
+          </button>
           <div className="text-[10px] opacity-80 tracking-wider uppercase">
             WRITING · Task 2 of 2 · ACADEMIC DISCUSSION
           </div>
@@ -434,7 +468,7 @@ export function WritingSectionScreen({ level, onComplete, onExit }: WritingSecti
               <div className="text-[11px] text-[#a0a09b]">Minimum 100 words</div>
               <button
                 onClick={submitTask2}
-                disabled={wordCount < 10}
+                disabled={wordCount < (task2Data?.timing.min_words ?? 100)}
                 className="px-5 py-2 bg-[#1a1a18] text-white rounded-lg text-[13px] font-semibold hover:bg-[#333] disabled:opacity-40"
               >
                 Complete Writing Section →
@@ -458,6 +492,55 @@ function ToolbarBtn({ label, cmd }: { label: string; cmd: string }) {
       {label}
     </button>
   );
+}
+
+/**
+ * Приводит оценку Writing к шкале 0-30 (B5).
+ *
+ * Рубрика ETS — 1-5 баллов, в разделе Writing должно быть 0-30.
+ * Модель могла вернуть 4 или 5 (рубрика) вместо 24-30 — итоговый балл
+ * экзамена тогда не складывался из четырёх секций по 30.
+ *
+ * Значение 1-5 пересчитывается по правилу ETS (5/5 → 27, 4/5 → 20,
+ * 3/5 → 13, 2/5 → 7, 1/5 → 3); значение вне 0-30 обрезается.
+ */
+export function normalizeWritingScore(
+  raw: WritingScore,
+  taskType: "integrated" | "academic_discussion",
+): WritingScore {
+  const clamp = (n: number, lo: number, hi: number, fallback: number): number => {
+    if (!Number.isFinite(n)) return fallback;
+    return Math.min(hi, Math.max(lo, Math.round(n)));
+  };
+  const dims = Object.keys(raw?.scores ?? {}) as (keyof WritingScore["scores"])[];
+  const rubricValues = dims.map((d) => clamp(raw.scores[d], 1, 5, 1));
+  const avg = rubricValues.length
+    ? rubricValues.reduce((a, b) => a + b, 0) / rubricValues.length
+    : 1;
+
+  const rawScore = typeof raw?.toefl_score === "number" ? raw.toefl_score : NaN;
+  let score: number;
+  if (!Number.isFinite(rawScore)) {
+    score = Math.round((avg / 5) * 30);
+  } else if (rawScore >= 1 && rawScore <= 5) {
+    const byRubric = { 5: 27, 4: 20, 3: 13, 2: 7, 1: 3 } as Record<number, number>;
+    score = byRubric[Math.round(rawScore)] ?? Math.round((rawScore / 5) * 30);
+  } else {
+    score = clamp(rawScore, 0, 30, Math.round((avg / 5) * 30));
+  }
+
+  const scores = { ...raw.scores } as WritingScore["scores"];
+  dims.forEach((d, i) => {
+    scores[d] = rubricValues[i];
+  });
+
+  return {
+    ...raw,
+    task_type: raw?.task_type ?? taskType,
+    scores,
+    total_raw: clamp(raw?.total_raw ?? rubricValues.reduce((a, b) => a + b, 0), dims.length, dims.length * 5, dims.length),
+    toefl_score: clamp(score, 0, 30, 0),
+  };
 }
 
 function createFallbackWritingScore(
@@ -491,8 +574,3 @@ function createFallbackWritingScore(
 // Промпты генерации и скоринга Writing перенесены в prompts/toefl-writing.ts
 // (единая папка промптов приложения).
 
-declare global {
-  interface Window {
-    __writingTask1Result?: WritingTaskResult;
-  }
-}

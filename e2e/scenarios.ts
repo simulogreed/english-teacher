@@ -117,6 +117,7 @@ export interface Scenario {
  */
 export const CARD_MARKERS = [
   "Грамматика", // GrammarLessonCard
+  "Практика", // PracticalLessonCard
   "Слова и фразы", // VocabularyCard
   "Мини-квиз", // QuizCard (interactive)
   "Результат квиза", // QuizCard (completed)

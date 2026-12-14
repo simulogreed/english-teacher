@@ -1,10 +1,11 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import type {
   TOEFLReadingTest,
   TOEFLListeningBlock,
   SpeakingTaskResult,
   WritingTaskResult,
 } from "@/types/toefl";
+import { passageOffsets, stripOptionLetter } from "./answerKeys";
 import {
   hasScoreableSections,
   scoreReadingListening,
@@ -13,13 +14,34 @@ import {
   type ListeningAnswers,
 } from "./scoring";
 
+/** Общий лимит секции Reading: 20 минут (TOEFL iBT Reading). */
+const READING_TIME_LIMIT_SEC = 20 * 60;
+
+/** Формат mm:ss для таймера. */
+export function formatClock(totalSeconds: number): string {
+  const s = Math.max(0, Math.floor(totalSeconds));
+  const m = Math.floor(s / 60);
+  return `${m}:${String(s % 60).padStart(2, "0")}`;
+}
+
 interface TOEFLTestScreenProps {
   test: TOEFLReadingTest;
   onExit: () => void;
-  /** Завершение Reading-секции отдаёт ответы наверх — родитель хранит их. */
-  onComplete?: (answers: ReadingAnswers) => void;
+  /**
+   * Завершение Reading-секции отдаёт ответы наверх — родитель хранит их.
+   * Второй аргумент — индекс последнего пройденного пассажа: без него
+   * родитель не знает, с какого пассажа продолжать, когда экран
+   * перемонтируется после догенерации второго пассажа.
+   */
+  onComplete?: (answers: ReadingAnswers, lastPassageIndex: number) => void;
   /** Ответы Reading из родителя: сид для повторного входа и для экрана результатов. */
   readingAnswers?: ReadingAnswers;
+  /**
+   * С какого пассажа начинать (B1). Родитель передаёт индекс пассажа, на
+   * котором ученик остановился: без этого перемонтирование экрана
+   * возвращало ученика к первому пассажу вместо второго.
+   */
+  startAt?: number;
   listeningBlocks?: TOEFLListeningBlock[];
   listeningAnswers?: ListeningAnswers;
   speakingResults?: SpeakingTaskResult[];
@@ -31,17 +53,53 @@ export function TOEFLTestScreen({
   onExit,
   onComplete,
   readingAnswers,
+  startAt,
   listeningBlocks,
   listeningAnswers,
   speakingResults,
   writingResults,
 }: TOEFLTestScreenProps) {
-  const [currentPassageIndex, setCurrentPassageIndex] = useState(0);
+  const [currentPassageIndex, setCurrentPassageIndex] = useState(startAt ?? 0);
   const [currentQuestion, setCurrentQuestion] = useState(0);
+
+  /**
+   * Оставшееся время Reading (B12).
+   *
+   * Раньше в шапке стояла формула `55 - currentPassageIndex * 5 -
+   * Math.floor(currentQuestion / 2)`: это не секундомер, а «примерный
+   * остаток», который менялся только при переходе к следующему вопросу.
+   * Для ученика это выглядело как «время остановилось» — счётчик стоял
+   * на 55:00 минуты, пока ученик думал над вопросом, и прыгал на 5 минут
+   * при смене вопроса.
+   *
+   * Теперь это настоящий таймер: отсчёт идёт каждую секунду от общего
+   * лимита секции. Смена пассажа НЕ сбрасывает время — в TOEFL Reading
+   * два пассажа идут под одним общим лимитом (20 минут), поэтому
+   * лимит общий на всю секцию.
+   */
+  const [secondsLeft, setSecondsLeft] = useState(READING_TIME_LIMIT_SEC);
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setSecondsLeft((s) => (s > 0 ? s - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
   const [answers, setAnswers] = useState<ReadingAnswers>(readingAnswers ?? {});
   const [showResults, setShowResults] = useState(false);
 
+  // Актуальные ответы — ref, чтобы обработчик «Далее» видел последний
+  // ответ (B2), а не устаревший снимок из замыкания.
+  const answersRef = useRef<ReadingAnswers>(answers);
+  useEffect(() => {
+    answersRef.current = answers;
+  }, [answers]);
+
+  const offsets = passageOffsets(test.passages);
+  /** Всего вопросов в тесте — для полосы прогресса. */
+  const totalTestQuestions = test.passages.reduce((sum, p) => sum + p.questions.length, 0);
   const passage = test.passages[currentPassageIndex];
+  /** Индекс вопроса «вставь предложение» в текущем пассаже (или null). */
+  const insertQuestionIndex = passage.questions.findIndex((q) => q.type === "insert");
   const question = passage.questions[currentQuestion];
   const totalQuestions = passage.questions.length;
   const isLastQuestion = currentQuestion === totalQuestions - 1;
@@ -49,17 +107,21 @@ export function TOEFLTestScreen({
 
   const handleAnswer = useCallback(
     (answer: string | string[]) => {
-      const questionKey = currentPassageIndex * 10 + currentQuestion;
+      const questionKey = offsets[currentPassageIndex] + currentQuestion;
       setAnswers((prev) => ({ ...prev, [questionKey]: answer }));
     },
-    [currentPassageIndex, currentQuestion],
+    [currentPassageIndex, currentQuestion, offsets],
   );
 
   const handleNext = useCallback(() => {
     if (isLastQuestion) {
       if (isLastPassage) {
         if (onComplete && !listeningBlocks) {
-          onComplete(answers);
+          // B2: ответы берём из актуального состояния, а не из снимка
+          // `answers` в замыкании useCallback. Снимок устаревал на один
+          // клик, и ответ на ПОСЛЕДНИЙ вопрос пассажа не попадал
+          // в результат — ученик терял балл, которого не выбирал.
+          onComplete({ ...answersRef.current }, currentPassageIndex);
         } else {
           setShowResults(true);
         }
@@ -70,16 +132,21 @@ export function TOEFLTestScreen({
     } else {
       setCurrentQuestion((prev) => prev + 1);
     }
-  }, [isLastQuestion, isLastPassage, onComplete, listeningBlocks, answers]);
+  }, [isLastQuestion, isLastPassage, onComplete, listeningBlocks, currentPassageIndex]);
 
   const handlePrevious = useCallback(() => {
     if (currentQuestion > 0) {
       setCurrentQuestion((prev) => prev - 1);
     } else if (currentPassageIndex > 0) {
-      setCurrentPassageIndex((prev) => prev - 1);
-      setCurrentQuestion(9);
+      const prevPassageIdx = currentPassageIndex - 1;
+      setCurrentPassageIndex(prevPassageIdx);
+      // B3: последний вопрос ПРЕДЫДУЩЕГО пассажа — по его фактической
+      // длине. Раньше стояла константа 9: при пассаже из 8 или 12 вопросов
+      // экран открывал несуществующий вопрос (или падал).
+      const prevLen = test.passages[prevPassageIdx]?.questions.length ?? 0;
+      setCurrentQuestion(Math.max(0, prevLen - 1));
     }
-  }, [currentQuestion, currentPassageIndex]);
+  }, [currentQuestion, currentPassageIndex, test.passages]);
 
   if (showResults || listeningBlocks) {
     return (
@@ -109,8 +176,13 @@ export function TOEFLTestScreen({
           <div className="text-[10px] opacity-60 tracking-wider uppercase">TOEFL iBT · Reading</div>
         </div>
         <div className="flex items-center gap-6">
-          <div className="text-[12px] font-medium text-[#C8A97A]">
-            ⏱ {55 - currentPassageIndex * 5 - Math.floor(currentQuestion / 2)}:00
+          <div
+            className={`text-[12px] font-medium ${
+              secondsLeft <= 60 ? "text-[#EF4444]" : "text-[#C8A97A]"
+            }`}
+            data-testid="reading-timer"
+          >
+            ⏱ {formatClock(secondsLeft)}
           </div>
           <div className="text-[11px] opacity-80">
             Текст {currentPassageIndex + 1} из {test.passages.length}
@@ -123,7 +195,10 @@ export function TOEFLTestScreen({
         <div
           className="h-full bg-[#1a1a18] transition-all duration-300"
           style={{
-            width: `${((currentPassageIndex * 10 + currentQuestion + 1) / 20) * 100}%`,
+            // По общему числу вопросов в тесте: «20» было захардкожено и
+            // ломалось, если пассаж содержал не 10 вопросов (полоса
+            // переполнялась или не доходила до конца).
+            width: `${((offsets[currentPassageIndex] + currentQuestion + 1) / totalTestQuestions) * 100}%`,
           }}
         />
       </div>
@@ -131,7 +206,10 @@ export function TOEFLTestScreen({
       {/* Main Content */}
       <div className="flex-1 flex overflow-hidden">
         {/* Passage Pane */}
-        <div className="w-1/2 border-r border-[#ebebeb] bg-[#F8F6F2] overflow-y-auto p-6">
+        <div
+          data-testid="reading-passage-pane"
+          className="w-1/2 border-r border-[#ebebeb] bg-[#F8F6F2] overflow-y-auto p-6"
+        >
           <h2 className="text-[16px] font-semibold mb-4 text-[#1a1a18] font-serif">
             {passage.title}
           </h2>
@@ -144,9 +222,9 @@ export function TOEFLTestScreen({
                   __html: highlightContent(
                     paragraph,
                     question.type === "vocabulary" ? passage.vocabularyWord : null,
-                    question.type === "insert",
+                    insertQuestionIndex,
                     answers,
-                    currentPassageIndex * 10 + currentQuestion,
+                    offsets[currentPassageIndex] + currentQuestion,
                     currentQuestion,
                   ),
                 }}
@@ -156,10 +234,10 @@ export function TOEFLTestScreen({
         </div>
 
         {/* Question Pane */}
-        <div className="w-1/2 overflow-y-auto p-6">
+        <div data-testid="reading-question-pane" className="w-1/2 overflow-y-auto p-6">
           <QuestionRenderer
             question={question}
-            answer={answers[currentPassageIndex * 10 + currentQuestion]}
+            answer={answers[offsets[currentPassageIndex] + currentQuestion]}
             onAnswer={handleAnswer}
           />
 
@@ -180,7 +258,7 @@ export function TOEFLTestScreen({
                   className={`w-2 h-2 rounded-full ${
                     idx === currentQuestion
                       ? "bg-[#1a1a18]"
-                      : answers[currentPassageIndex * 10 + idx]
+                      : answers[offsets[currentPassageIndex] + idx]
                         ? "bg-[#10B981]"
                         : "bg-[#e5e5e3]"
                   }`}
@@ -205,10 +283,18 @@ export function TOEFLTestScreen({
   );
 }
 
+/**
+ * Подсветка в тексте пассажа.
+ *
+ * `insertQuestionIndex` — индекс вопроса типа insert ВНУТРИ пассажа.
+ * Раньше он был зашит как 8 (в TOEFL это Q9) — при другой раскладке
+ * вопросов маркеры [A]..[D] подсвечивались не на том вопросе, а выбранный
+ * ответ читался из чужого ключа.
+ */
 function highlightContent(
   text: string,
   vocabWord: string | null,
-  hasInsertQuestion: boolean,
+  insertQuestionIndex: number | null,
   answers: Record<number, string | string[]>,
   passageOffset: number,
   currentQIndex: number,
@@ -224,10 +310,10 @@ function highlightContent(
 
   const markers = ["A", "B", "C", "D"];
 
-  if (hasInsertQuestion) {
-    const answerKey = passageOffset + 8;
+  if (insertQuestionIndex !== null) {
+    const answerKey = passageOffset + insertQuestionIndex;
     const selected = answers[answerKey];
-    const isActive = currentQIndex === 8;
+    const isActive = currentQIndex === insertQuestionIndex;
 
     markers.forEach((marker) => {
       const regex = new RegExp(`\\[(${marker})\\]`, "g");
@@ -276,7 +362,7 @@ function QuestionRenderer({
               <span className="text-[11px] font-bold text-[#a0a09b] mr-2">
                 {String.fromCharCode(65 + idx)}
               </span>
-              <span className="text-[14px]">{option}</span>
+              <span className="text-[14px]">{stripOptionLetter(option)}</span>
             </button>
           ))}
         </div>
@@ -308,7 +394,7 @@ function QuestionRenderer({
               <span className="text-[11px] font-bold text-[#a0a09b] mr-2">
                 {String.fromCharCode(65 + idx)}
               </span>
-              <span className="text-[14px]">{option}</span>
+              <span className="text-[14px]">{stripOptionLetter(option)}</span>
             </button>
           ))}
         </div>

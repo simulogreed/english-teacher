@@ -53,19 +53,19 @@ describe("saveErrorEvents", () => {
 
     await saveErrorEvents(events);
 
+    // Одна транзакция на реплику — сколько бы ошибок в ней ни было.
     expect(batchCalls()).toHaveLength(1);
-    const stmts = statements();
-    expect(stmts).toHaveLength(2);
-    for (const s of stmts) {
-      expect(s.sql).toContain('insert into "error_events"');
+    const inserts = statements().filter((s) => s.sql.includes('insert into "error_events"'));
+    expect(inserts).toHaveLength(2);
+    for (const s of inserts) {
       // id, chat_id, message_id, category, wrong, correct, created_at
       // ($defaultFn подставляется на стороне запроса, в params остаётся 7-м)
       expect(s.params?.length).toBe(7);
       expect(s.params?.[6]).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     }
     // Категории доезжают до параметров: свободная строка, не enum.
-    expect(stmts[0]?.params?.[3]).toBe("Irregular verb");
-    expect(stmts[1]?.params?.[3]).toBe("Subject-verb agreement");
+    expect(inserts[0]?.params?.[3]).toBe("Irregular verb");
+    expect(inserts[1]?.params?.[3]).toBe("Subject-verb agreement");
   });
 
   it("категория, wrong и correct попадают в параметры записи", async () => {

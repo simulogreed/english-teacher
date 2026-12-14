@@ -501,5 +501,239 @@
         "example": "What would you recommend?"
       }
     ]
+  },
+  "to-be-present": {
+    "title": "Глагол to be: am / is / are",
+    "subtitle": "Глагол to be — один из самых важных в английском. Он помогает сказать, кто вы, где вы находитесь, как себя чувствуете и чем является предмет. В Present Simple у него три формы: am, is и are. Запомните: форма зависит от подлежащего, а не от смыслового глагола.",
+    "ruleSummary": "Present Simple to be: I am; he/she/it is; you/we/they are. Отрицание: am/is/are + not. Вопрос: Am/Is/Are + подлежащее. Краткие ответы: Yes, I am / No, he isn't.",
+    "rules": [
+      {
+        "label": "I am — первое лицо единственного числа",
+        "formula": "I + am",
+        "explanation": "С подлежащим I всегда используем am. В разговорной речи am сокращается до 'm: I am → I'm. Форма am не зависит от того, что идёт дальше: I am a student, I am tired, I am from Russia.",
+        "examples": [
+          {
+            "sentence": "I am a student.",
+            "translation": "Я студент."
+          },
+          {
+            "sentence": "I am ready.",
+            "translation": "Я готов."
+          },
+          {
+            "sentence": "I'm from Russia.",
+            "translation": "Я из России."
+          }
+        ]
+      },
+      {
+        "label": "He / she / it is — третье лицо единственного числа",
+        "formula": "He / she / it + is",
+        "explanation": "Для he, she и it используем is. В разговорной речи is сокращается до 's: she is → she's, he is → he's, it is → it's. Форма is одна и та же для людей, животных и предметов.",
+        "examples": [
+          {
+            "sentence": "She is a doctor.",
+            "translation": "Она врач."
+          },
+          {
+            "sentence": "He's tired.",
+            "translation": "Он устал."
+          },
+          {
+            "sentence": "It is cold today.",
+            "translation": "Сегодня холодно."
+          }
+        ]
+      },
+      {
+        "label": "You / we / they are — множественное число и you",
+        "formula": "You / we / they + are",
+        "explanation": "С you, we и they используем are. Форма are нужна и для одного собеседника, потому что английское you может означать и «ты», и «вы». В разговорной речи are сокращается до 're: they are → they're.",
+        "examples": [
+          {
+            "sentence": "You are right.",
+            "translation": "Ты прав."
+          },
+          {
+            "sentence": "We are students.",
+            "translation": "Мы студенты."
+          },
+          {
+            "sentence": "They're at home.",
+            "translation": "Они дома."
+          }
+        ]
+      },
+      {
+        "label": "Отрицание: am / is / are + not",
+        "formula": "Subject + am/is/are + not",
+        "explanation": "Для отрицания ставим not после формы to be. Сокращения: am not → I'm not; is not → isn't; are not → aren't. Нельзя говорить don't be или doesn't is — в Present Simple отрицание to be строится без do/does.",
+        "examples": [
+          {
+            "sentence": "I am not late.",
+            "translation": "Я не опоздал."
+          },
+          {
+            "sentence": "She isn't at work.",
+            "translation": "Её нет на работе."
+          },
+          {
+            "sentence": "They aren't ready.",
+            "translation": "Они не готовы."
+          }
+        ],
+        "exceptions": [
+          {
+            "case": "I am not",
+            "detail": "Сокращение amn't в стандартном английском не используется: говорим I'm not.",
+            "example": "I'm not tired."
+          }
+        ]
+      },
+      {
+        "label": "Вопрос: Am / Is / Are + subject?",
+        "formula": "Am/Is/Are + subject + …?",
+        "explanation": "В вопросе форма to be выходит на первое место перед подлежащим. В ответе можно повторить форму: Yes, I am / No, he isn't. Вопросы с to be не используют do/does.",
+        "examples": [
+          {
+            "sentence": "Are you ready?",
+            "translation": "Ты готов?"
+          },
+          {
+            "sentence": "Is she a doctor?",
+            "translation": "Она врач?"
+          },
+          {
+            "sentence": "Are they at home?",
+            "translation": "Они дома?"
+          }
+        ],
+        "exceptions": [
+          {
+            "case": "Краткие ответы",
+            "detail": "В утвердительном ответе используем am/is/are, в отрицательном — isn't/aren't. Без not в утверждении и с not в отрицании.",
+            "example": "Yes, she is. / No, she isn't."
+          }
+        ]
+      }
+    ],
+    "usageScenarios": [
+      {
+        "situation": "Представиться",
+        "description": "Когда называете имя, профессию, возраст или страну. Это одна из первых фраз в любом разговоре.",
+        "examples": [
+          {
+            "sentence": "I am Anna. I am a teacher.",
+            "translation": "Я Анна. Я учительница."
+          }
+        ]
+      },
+      {
+        "situation": "Описать состояние или место",
+        "description": "Когда говорите, где находитесь, как себя чувствуете или что вас окружает.",
+        "examples": [
+          {
+            "sentence": "We are at the airport.",
+            "translation": "Мы в аэропорту."
+          },
+          {
+            "sentence": "She is tired.",
+            "translation": "Она устала."
+          }
+        ]
+      },
+      {
+        "situation": "Задать простой вопрос",
+        "description": "Когда уточняете, кто человек, где он и готов ли он. Форма to be выходит в начало вопроса.",
+        "examples": [
+          {
+            "sentence": "Are you from London?",
+            "translation": "Ты из Лондона?"
+          }
+        ]
+      }
+    ],
+    "commonMistakes": [
+      {
+        "mistake": "I is ready.",
+        "correction": "I am ready.",
+        "why": "С I используется только am."
+      },
+      {
+        "mistake": "She are a doctor.",
+        "correction": "She is a doctor.",
+        "why": "С he/she/it используется is."
+      },
+      {
+        "mistake": "Do you are ready?",
+        "correction": "Are you ready?",
+        "why": "В вопросах с to be не нужен do. Форма are выходит на первое место."
+      }
+    ],
+    "memoryHook": "I am, you are, he/she/it is — форма to be зависит от того, о ком мы говорим."
+  },
+  "vocab-to-be": {
+    "words": [
+      {
+        "word": "be ready",
+        "partOfSpeech": "phrase",
+        "translation": "быть готовым",
+        "example": "I am ready."
+      },
+      {
+        "word": "be tired",
+        "partOfSpeech": "phrase",
+        "translation": "быть уставшим",
+        "example": "She is tired."
+      },
+      {
+        "word": "be from",
+        "partOfSpeech": "phrase",
+        "translation": "быть родом из",
+        "example": "I am from Russia."
+      },
+      {
+        "word": "be at home",
+        "partOfSpeech": "phrase",
+        "translation": "быть дома",
+        "example": "They are at home."
+      },
+      {
+        "word": "be late",
+        "partOfSpeech": "phrase",
+        "translation": "опаздывать",
+        "example": "I am not late."
+      },
+      {
+        "word": "be right",
+        "partOfSpeech": "phrase",
+        "translation": "быть правым",
+        "example": "You are right."
+      },
+      {
+        "word": "be cold",
+        "partOfSpeech": "phrase",
+        "translation": "мёрзнуть, чувствовать холод",
+        "example": "I am cold."
+      },
+      {
+        "word": "be a student",
+        "partOfSpeech": "phrase",
+        "translation": "быть студентом",
+        "example": "She is a student."
+      },
+      {
+        "word": "be happy",
+        "partOfSpeech": "phrase",
+        "translation": "быть счастливым",
+        "example": "We are happy."
+      },
+      {
+        "word": "be at work",
+        "partOfSpeech": "phrase",
+        "translation": "быть на работе",
+        "example": "He is at work."
+      }
+    ]
   }
 }

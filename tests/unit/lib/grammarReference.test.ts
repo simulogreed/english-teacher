@@ -1,14 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { findGrammarReference, findVocabularyReference } from "@/lib/grammarReference";
+import {
+  adaptReferenceLesson,
+  findGrammarReference,
+  findVocabularyReference,
+} from "@/lib/grammarReference";
 import { sanitizeGrammarLesson } from "@/lib/lessonQuality";
 import { sanitizeVocabulary } from "@/lib/vocabularyQuality";
 
 /** Темы-триггеры для каждого листа: используются и в матчере, и в проверках данных. */
-const GRAMMAR_TOPICS = ["Past Simple", "Polite requests"] as const;
-const VOCAB_TOPICS = ["At the airport", "At the hotel", "At the cafe"] as const;
+const GRAMMAR_TOPICS = ["Глагол to be (Present Simple)", "Past Simple", "Polite requests"] as const;
+const VOCAB_TOPICS = [
+  "Глагол to be (Present Simple)",
+  "At the airport",
+  "At the hotel",
+  "At the cafe",
+] as const;
 
 describe("findGrammarReference: matcher", () => {
   it.each([
+    ["Глагол to be (Present Simple)", "to-be-present"],
+    ["to be", "to-be-present"],
     ["Past Simple", "past-simple"],
     ["past tense", "past-simple"],
     ["Questions with did", "past-simple"],
@@ -26,9 +37,11 @@ describe("findGrammarReference: matcher", () => {
     expect(sheet).not.toBeNull();
     // title/id не связаны жёстко: сверяем по уникальному правилу листа.
     expect(sheet?.title).toBe(
-      id === "past-simple"
-        ? "Past Simple: законченное прошлое"
-        : "Polite Requests: вежливые просьбы",
+      id === "to-be-present"
+        ? "Глагол to be: am / is / are"
+        : id === "past-simple"
+          ? "Past Simple: законченное прошлое"
+          : "Polite Requests: вежливые просьбы",
     );
   });
 
@@ -43,11 +56,32 @@ describe("findGrammarReference: matcher", () => {
   it.each(["Can / Can't", "Present Perfect", "Directions"])("%s — листа нет", (topic) => {
     expect(findGrammarReference(topic)).toBeNull();
   });
+
+  /**
+   * Регрессия: широкие keywords раньше подменяли тему. Reference — готовый
+   * материал, поэтому при сомнении лучше вернуть null и сгенерировать урок.
+   */
+  it.each([
+    "Present Perfect vs. Past Simple: углублённо",
+    "Модальные глаголы: could, might, may",
+    "Пассивный залог: Present и Past Simple",
+    "Модальные глаголы в прошедшем",
+    "Глагол to be в Past Simple",
+    "Future: going to",
+  ])("не подменяет соседнюю тему reference-листом: %s", (topic) => {
+    expect(findGrammarReference(topic)).toBeNull();
+  });
+
+  it("не подставляет кафе-лексику для темы word order", () => {
+    expect(findVocabularyReference("Word order")).toBeNull();
+    expect(findVocabularyReference("Порядок слов")).toBeNull();
+  });
 });
 
 // Лист фиксированный: первое и последнее слово не зависят от темы,
 // поэтому маркеры сверяются по id листа, а не по теме триггера.
 const VOCAB_FIRST_BY_SHEET: Record<string, string> = {
+  "vocab-to-be": "be ready",
   "vocab-airport": "check-in",
   "vocab-hotel": "reservation",
   "vocab-cafe": "menu",
@@ -56,10 +90,12 @@ const VOCAB_LAST_BY_SHEET: Record<string, string> = {
   "vocab-airport": "carry-on",
   "vocab-hotel": "Wi-Fi",
   "vocab-cafe": "recommend",
+  "vocab-to-be": "be at work",
 };
 
 describe("findVocabularyReference: matcher", () => {
   it.each([
+    ["Глагол to be (Present Simple)", "vocab-to-be"],
     ["At the airport", "vocab-airport"],
     ["My flight is delayed", "vocab-airport"],
     ["Check-in desk", "vocab-airport"],
@@ -128,5 +164,28 @@ describe("данные листов проходят программные ге
       expect(translation).not.toMatch(/chicken.*говядин/i);
       expect(translation).not.toMatch(/clean.*очистить/i);
     }
+  });
+});
+
+describe("adaptReferenceLesson: reference под фокус юнита", () => {
+  it("не повторяет один и тот же полный to be во всех юнитах", () => {
+    const sheet = findGrammarReference("Глагол to be (Present Simple)");
+    expect(sheet).not.toBeNull();
+    if (!sheet) return;
+
+    const forms = adaptReferenceLesson(sheet, "Разбираем основные формы и структуру");
+    const questions = adaptReferenceLesson(sheet, "Тренируем вопросы и отрицания");
+    const mistakes = adaptReferenceLesson(sheet, "Разбираем типичные ошибки");
+    const usage = adaptReferenceLesson(sheet, "Учимся выбирать в ситуациях");
+
+    expect(forms.title).toContain("формы");
+    expect(questions.title).toContain("вопросы");
+    expect(mistakes.title).toContain("ошибки");
+    expect(usage.title).toContain("когда использовать");
+
+    expect(questions.rules.some((rule) => /вопрос|отриц/iu.test(rule.label))).toBe(true);
+    expect(questions.rules.length).toBeGreaterThanOrEqual(3);
+    expect(sanitizeGrammarLesson(questions).ok).toBe(true);
+    expect(sheet.title).not.toBe(questions.title);
   });
 });

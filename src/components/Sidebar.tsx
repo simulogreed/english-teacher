@@ -829,6 +829,7 @@ export function Sidebar({
           <button
             type="button"
             onClick={onShowExam}
+            data-testid="sidebar-exam"
             className="group flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-secondary transition-colors duration-150 w-full mb-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
           >
             <svg

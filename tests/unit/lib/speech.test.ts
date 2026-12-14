@@ -169,6 +169,14 @@ describe("speakSequence", () => {
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
+  it("без voiceHint выбирает английский голос, даже если voices[0] русский", async () => {
+    voices = [makeVoice("Zarina", "ru-RU"), makeVoice("Samantha", "en-US")];
+    const onDone = vi.fn();
+    speakSequence([{ text: "Hello." }], { onDone });
+    await flush();
+    expect(spoken[0].voice?.name).toBe("Samantha");
+  });
+
   it("advances past a chunk that errored instead of hanging", async () => {
     const onDone = vi.fn();
     speakSequence([{ text: "One." }, { text: "Two." }], { onDone });

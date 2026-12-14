@@ -61,7 +61,7 @@ function LibraryRow({
   onOpen: (readerId: string) => void;
 }) {
   const completed = item.status === "completed";
-  const ctaLabel = completed ? "Read again" : "Continue";
+  const ctaLabel = completed ? "Перечитать" : "Продолжить";
   const date = formatDate(item.updatedAt);
 
   return (
@@ -69,7 +69,7 @@ function LibraryRow({
       <div className="flex items-center gap-3 py-3">
         <div
           aria-hidden="true"
-          className="flex h-[72px] w-14 shrink-0 items-center justify-center rounded-lg border border-border bg-muted"
+          className="flex h-[72px] w-14 shrink-0 items-center justify-center rounded-lg border border-border bg-gradient-to-br from-accent/15 to-muted"
         >
           <span className="px-1 text-center text-xs font-semibold text-foreground/70">
             {coverInitials(item.title)}
@@ -264,9 +264,9 @@ export function ReaderLibrary({
                 <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
               </svg>
               <p className="text-sm font-medium text-foreground">Здесь пока нет книг</p>
-              <p className="max-w-[38ch] text-sm text-foreground/70">
-                Попросите тьютора в чате: «Прочитай книгу уровня A2 про…» — он соберёт книгу по
-                главам, и она появится в библиотеке.
+              <p className="max-w-[42ch] text-sm text-foreground/70">
+                Попросите тьютора в чате: «Прочитай книгу про…» — он подберёт уровень по профилю,
+                учтёт темы, которые вы проходите, и соберёт книгу по главам. Она появится здесь.
               </p>
               <button type="button" onClick={onClose} className={cn(PRIMARY_BUTTON, FOCUS_RING)}>
                 Начать читать

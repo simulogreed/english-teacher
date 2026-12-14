@@ -502,4 +502,63 @@ describe.runIf(LIVE && HAS_LLM)("приложение + живая локаль�
       /what would you like to do|what do you want to do|что (ты )?хочешь делать|чем (ты )?хочешь заняться/i,
     );
   }, 600_000);
+
+  // ─── F4: roadmap в живом приложении ────────────────────────────────────────
+  it("F4: учебный план создаётся, панель показывает юниты, intro стартует сам", async () => {
+    const errorSpy = vi.spyOn(logger, "error");
+    const user = userEvent.setup();
+    const input = await bootAndOpenChat(user);
+
+    // 1. Просьба о плане → роутер вызывает createRoadmap, план кладётся в
+    //    хранилище чата (localStorage синхронизируется с БД).
+    await ask(user, input, "Составь план подготовки к путешествиям за границей для уровня B1");
+
+    await waitFor(
+      () => {
+        const raw = localStorage.getItem("kaginari_roadmaps");
+        expect(raw, "план не сохранился в localStorage").not.toBeNull();
+        expect(JSON.parse(raw!).length, "план не создан").toBeGreaterThan(0);
+      },
+      { timeout: 60_000 },
+    );
+
+    const roadmap = JSON.parse(localStorage.getItem("kaginari_roadmaps")!)[0];
+    const units = roadmap.units as Array<{ type: string; lessonKind?: string; title: string }>;
+    expect(units.length, "в плане должно быть 5–8 юнитов").toBeGreaterThanOrEqual(5);
+    expect(units.length).toBeLessThanOrEqual(8);
+    expect(units[0].type).toBe("intro");
+    // Служебная метка модели "intro" не должна попадать в панель; осмысленный
+    // заголовок (например, "Travel Basics") — валиден.
+    expect(units[0].title.trim().length).toBeGreaterThan(0);
+    expect(units[0].title).not.toMatch(/^intro\b/i);
+    expect(units.some((unit) => unit.type === "test")).toBe(false);
+    expect(units.some((unit) => unit.type === "lesson")).toBe(true);
+    // Практическая цель не превращается в чистую грамматику.
+    const lessons = units.filter((unit) => unit.type === "lesson");
+    expect(
+      lessons.filter((unit) => unit.lessonKind === "practical").length,
+      "ни одного практического юнита при цели про путешествия",
+    ).toBeGreaterThan(0);
+
+    // 2. Панель плана видна и показывает цель + юниты.
+    await waitFor(
+      () => expect(screen.getAllByText("Учебный план").length).toBeGreaterThan(0),
+      { timeout: 15_000 },
+    );
+    expect(screen.getAllByText(/Цель/).length).toBeGreaterThan(0);
+
+    // 3. Авто-старт первого юнита: intro приходит без действий пользователя.
+    await waitFor(
+      () =>
+        expect(
+          teacherReplyTexts().length,
+          `intro не стартовал автоматически (лог: ${serverLog.slice(-400)})`,
+        ).toBeGreaterThanOrEqual(2),
+      { timeout: 180_000, interval: 500 },
+    );
+    expect(teacherReplyTexts().join(" ")).not.toMatch(/произошла ошибка/i);
+    expect(screen.queryByText("Error"), "показан тост об ошибке").toBeNull();
+    expect(errorSpy, "logger.error вызывался во время создания плана").not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+  }, 420_000);
 });

@@ -29,6 +29,14 @@ import { logger } from "@/lib/logger";
 export interface LlmHealthState {
   /** null = статус неизвестен (ещё проверяем или Tauri IPC недоступен). */
   ready: boolean | null;
+  /**
+   * Причина недоступности модели (null — причина неизвестна или модель
+   * доступна). Нужна, чтобы баннер объяснял, что именно случилось:
+   * «порт 8081 занят чужой программой» и «сервер не запустился» —
+   * разные ситуации с разными действиями, а раньше обе выглядели
+   * одинаковым «ИИ отключён».
+   */
+  error?: string | null;
   /** Идёт перезапуск через llm_ensure — кнопка и опрос заблокированы. */
   busyRestarting: boolean;
   /** Сообщение прогресса перезапуска (событие llm-progress), пока идёт restart. */
@@ -112,6 +120,7 @@ export function ModelProvider({ children }: { children: React.ReactNode }) {
   const [health, setHealth] = useState<LlmHealthState>({
     // Оффлайн-запуск: модель заведомо не запущена, а не «статус неизвестен».
     ready: offline ? false : null,
+    error: null,
     busyRestarting: false,
     restartMessage: null,
   });
@@ -156,9 +165,21 @@ export function ModelProvider({ children }: { children: React.ReactNode }) {
         // Новый объект health только при реальном изменении: иначе каждый
         // 10-секундный тик пересоздавал контекстное значение и размонтировал
         // (а затем ремонтировал) всех потребителей — перерендер-шторм.
-        setHealth((h) => (h.ready === status.ready ? h : { ...h, ready: status.ready }));
+        //
+        // ready=false означает «сервера нет» — это и есть офлайн-баннер.
+        // Ошибка опроса (таймаут IPC, сервер перезапускается) — это НЕ
+        // офлайн: раньше такое состояние тоже поднимало баннер
+        // «ИИ отключён», хотя через секунду всё работало.
+        setHealth((h) =>
+          h.ready === status.ready && h.error === null
+            ? h
+            : { ...h, ready: status.ready, error: null },
+        );
       } catch (err) {
         if (!alive) return;
+        // Ошибка опроса — статус НЕИЗВЕСТЕН, а не «модель недоступна».
+        // Оставляем последнее известное состояние: если модель была
+        // доступна, баннер не появляется из-за единичного сбоя опроса.
         if (healthRef.current.ready !== null) {
           logger.warn(HEALTH_LOG_SCOPE, "Не удалось получить статус llama-server", err);
         }
@@ -217,10 +238,12 @@ export function ModelProvider({ children }: { children: React.ReactNode }) {
       setHealth((h) => ({ ...h, busyRestarting: true, restartMessage: null }));
     }
 
+    let error: string | null = null;
     try {
       await llmEnsure(modelId ?? localStorage.getItem(MODEL_PREFS_KEY));
     } catch (err) {
       logger.error(HEALTH_LOG_SCOPE, "Не удалось перезапустить llama-server", err);
+      error = err instanceof Error ? err.message : String(err);
     }
 
     // Статус обновляем и после ошибки: возможно, сервер всё же поднялся.
@@ -228,13 +251,21 @@ export function ModelProvider({ children }: { children: React.ReactNode }) {
     try {
       const status = await llmStatus();
       ready = status.ready;
+      // Сервер отвечает — значит, конкретной причины больше нет.
+      if (ready) error = null;
     } catch {
       // Оставляем последнее известное состояние.
     }
 
     busyRef.current = false;
     if (mountedRef.current) {
-      setHealth((h) => ({ ...h, ready, busyRestarting: false, restartMessage: null }));
+      setHealth((h) => ({
+        ...h,
+        ready,
+        error,
+        busyRestarting: false,
+        restartMessage: null,
+      }));
     }
   }, []);
 

@@ -11,7 +11,7 @@
  */
 export interface IntroPromptVars {
   topic: string;
-  level?: "beginner" | "intermediate" | "advanced";
+  level?: string;
   /** Название юнита учебного плана, если введение открывает план. */
   unitTitle?: string;
   /** Описание юнита — что именно будет в нём. */

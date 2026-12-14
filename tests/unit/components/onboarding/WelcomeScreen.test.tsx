@@ -12,7 +12,8 @@ describe("WelcomeScreen", () => {
 
     expect(screen.getByText("Определим твой уровень английского")).toBeInTheDocument();
     expect(screen.getByText(/Адаптивный тест/)).toBeInTheDocument();
-    expect(screen.getByText("5–15 минут")).toBeInTheDocument();
+    // Тест адаптивный: 18-36 вопросов, 7-12 минут.
+    expect(screen.getByText("7–12 минут")).toBeInTheDocument();
     expect(screen.getByText("Адаптивная длина")).toBeInTheDocument();
     expect(screen.getByText("A1 — C2")).toBeInTheDocument();
   });

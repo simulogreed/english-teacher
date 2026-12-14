@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * SM-2 расписание (issue «к повторению сегодня»): applyVocabReview
@@ -211,6 +211,18 @@ describe("getVocabOverview: dueToday по SRS", () => {
   function progressWithDue(mastery: number, dueAt: string | null) {
     return ["local", WORD_ID, mastery, 0, "2026-09-20T12:00:00.000Z", 2.5, 6, mastery, dueAt];
   }
+
+  // Часы зафиксированы: getVocabOverview сравнивает due_at с текущим
+  // временем (Date.now()), поэтому «будущая» карточка без заморозки часов
+  // рано или поздно становится просроченной и тест ломается сам по себе.
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it("dueToday = просроченные due_at, включая освоенные; null и будущие не считаются", async () => {
     invoke.mockImplementation(async (cmd: string, args?: { sql?: string }) => {

@@ -5,6 +5,16 @@
  */
 export type RoadmapUnitStatus = "pending" | "in_progress" | "completed" | "failed";
 export type RoadmapUnitType = "intro" | "lesson" | "test";
+/**
+ * Чем является lesson-юнит:
+ * - grammar  — правило + примеры + грамматический квиз;
+ * - practical — функциональный урок под реальную ситуацию;
+ * - review   — смешанное повторение без новой грамматической теории.
+ *
+ * Optional для совместимости со старыми сохранёнными планами; после
+ * нормализации поле всегда заполняется.
+ */
+export type RoadmapLessonKind = "grammar" | "practical" | "review";
 
 export interface RoadmapUnit {
   id: string;
@@ -14,6 +24,7 @@ export interface RoadmapUnit {
   order: number;
   status: RoadmapUnitStatus;
   type: RoadmapUnitType;
+  lessonKind?: RoadmapLessonKind;
 }
 
 export interface Roadmap {

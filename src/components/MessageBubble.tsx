@@ -20,6 +20,8 @@ interface MessageBubbleProps {
   onQuizAdvance: () => void;
   onQuizRetry: () => void;
   onQuizComplete: () => void;
+  /** «Продолжить →» активного квиза: перейти к следующему юниту плана. */
+  onContinueLesson?: () => void;
   /** CTA карточки книги; навигацию подключает F5. */
   onOpenReader?: (readerId: string) => void;
   /** Повтор упавшей генерации книги (resend последнего сообщения). */
@@ -39,6 +41,7 @@ export function MessageBubble({
   onQuizAdvance,
   onQuizRetry,
   onQuizComplete,
+  onContinueLesson,
   onOpenReader,
   onRetryReader,
   isStreaming = false,
@@ -144,6 +147,7 @@ export function MessageBubble({
               onQuizAdvance={onQuizAdvance}
               onQuizRetry={onQuizRetry}
               onQuizComplete={onQuizComplete}
+              onContinueLesson={onContinueLesson}
             />
           )}
           {bubble.type === "roleplay-scene" && <RoleplaySceneCard scene={bubble.result} />}

@@ -69,6 +69,7 @@ function model(overrides: Partial<LlmModelInfo> = {}): LlmModelInfo {
     installedBytes: 2_497_280_736,
     isDefault: true,
     isActive: false,
+    contextTokens: 24_576,
     ...overrides,
   };
 }
@@ -90,6 +91,7 @@ function catalog(): LlmModelInfo[] {
       installedBytes: 4_977_171_584,
       isDefault: false,
       isActive: true,
+      contextTokens: 65_536,
     }),
     model({
       id: "qwen35-4b",
@@ -101,6 +103,7 @@ function catalog(): LlmModelInfo[] {
       installedBytes: 0,
       isDefault: false,
       isActive: false,
+      contextTokens: 32_768,
     }),
   ];
 }
@@ -132,9 +135,11 @@ describe("SettingsPage: каталог моделей", () => {
 
     expect(screen.getByTestId("model-row-gemma4-e4b")).toBeInTheDocument();
     expect(screen.getByTestId("model-row-qwen35-4b")).toBeInTheDocument();
-    // Размеры в ГБ: 2.3 / 4.6 / 2.6 — установлено/не установлено.
-    expect(screen.getByText("Установлена · 2.3 ГБ")).toBeInTheDocument();
-    expect(screen.getByText("Не установлена · 2.6 ГБ")).toBeInTheDocument();
+    // Размеры в ГБ: 2.3 / 4.6 / 2.6 — установлено/не установлено; контекст
+    // показываем тот, с которым сервер реально запустит модель.
+    expect(screen.getByText("Установлена · 2.3 ГБ · контекст 24K")).toBeInTheDocument();
+    expect(screen.getByText("Установлена · 4.6 ГБ · контекст 64K")).toBeInTheDocument();
+    expect(screen.getByText("Не установлена · 2.6 ГБ · контекст 32K")).toBeInTheDocument();
     expect(screen.getByText("по умолчанию")).toBeInTheDocument();
     expect(screen.getByText("запущена")).toBeInTheDocument();
     expect(runtime.llmModels).toHaveBeenCalledTimes(1);

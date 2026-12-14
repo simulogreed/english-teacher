@@ -33,6 +33,8 @@ export interface LlmModelInfo {
   installedBytes: number;
   isDefault: boolean;
   isActive: boolean;
+  /** Контекст, с которым сервер запустит модель на этой машине (токены). */
+  contextTokens?: number;
 }
 
 /**

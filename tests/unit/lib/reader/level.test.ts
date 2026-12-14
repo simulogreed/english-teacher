@@ -4,6 +4,10 @@ import {
   getTopNWords,
   getPromptWords,
   promptWordCap,
+  normalizeReaderLevel,
+  READER_LEVELS,
+  readerTextTokenBudget,
+  resolveReaderLevel,
   type ReaderLevel,
 } from "@/lib/reader/level";
 import { NGSL_TOP_WORDS } from "@/data/ngsl";
@@ -38,6 +42,121 @@ describe("getLevelProfile", () => {
     expect(profile.sentenceAvg).toBe(14);
     expect(profile.listSize).toBe(2500);
     expect(profile.promptCap).toBe(1800);
+  });
+});
+
+describe("полный CEFR A1–C2 (переработка reader)", () => {
+  it("все шесть уровней имеют профиль и непустую грамматику", () => {
+    expect(READER_LEVELS).toEqual(["A1", "A2", "B1", "B2", "C1", "C2"]);
+    for (const level of READER_LEVELS) {
+      const profile = getLevelProfile(level);
+      expect(profile.level).toBe(level);
+      expect(profile.grammar.length).toBeGreaterThan(10);
+      expect(profile.chapterMin).toBeLessThan(profile.chapterMax);
+      expect(profile.bookMinWords).toBeLessThan(profile.bookMaxWords);
+      expect(profile.listSize).toBeLessThanOrEqual(NGSL_TOP_WORDS.length);
+      expect(profile.promptCap).toBeLessThanOrEqual(profile.listSize);
+    }
+  });
+
+  it("сложность растёт от A1 к C2, A2/B1 сохраняют прежние лимиты", () => {
+    expect(getLevelProfile("A1").chapterMax).toBeLessThan(getLevelProfile("A2").chapterMax);
+    expect(getLevelProfile("A2").chapterMax).toBe(getLevelProfile("B1").chapterMax);
+    expect(getLevelProfile("B2").sentenceMax).toBeGreaterThan(getLevelProfile("B1").sentenceMax);
+    expect(getLevelProfile("C2").sentenceMax).toBeGreaterThan(getLevelProfile("C1").sentenceMax);
+    expect(getLevelProfile("A1").coverage).toBeLessThan(getLevelProfile("B1").coverage);
+    // B2+ использует весь NGSL, но промпт-кап всё равно меньше полного списка.
+    expect(getLevelProfile("C2").listSize).toBe(2809);
+    expect(getLevelProfile("C2").promptCap).toBeLessThan(2809);
+  });
+
+  it("бюджет токенов главы один и растёт с уровнем (1.8×chapterMax)", () => {
+    expect(readerTextTokenBudget("A1")).toBe(810);
+    expect(readerTextTokenBudget("A2")).toBe(1350);
+    expect(readerTextTokenBudget("B1")).toBe(1350);
+    expect(readerTextTokenBudget("B2")).toBe(1440);
+    expect(readerTextTokenBudget("C1")).toBe(1620);
+    expect(readerTextTokenBudget("C2")).toBe(1710);
+  });
+
+  it("top-N/промпт-список строится для каждого уровня", () => {
+    for (const level of READER_LEVELS) {
+      expect(getTopNWords(level)).toHaveLength(getLevelProfile(level).listSize);
+      expect(getPromptWords(level)).toHaveLength(promptWordCap(level));
+    }
+    expect(getTopNWords("A1")).toHaveLength(1000);
+  });
+});
+
+describe("normalizeReaderLevel / resolveReaderLevel", () => {
+  it("понимает CEFR и legacy-полосы, мусор → undefined", () => {
+    expect(normalizeReaderLevel("b1")).toBe("B1");
+    expect(normalizeReaderLevel("Уровень: B2")).toBe("B2");
+    expect(normalizeReaderLevel("intermediate")).toBe("B1");
+    expect(normalizeReaderLevel("beginner")).toBe("A2");
+    expect(normalizeReaderLevel("advanced")).toBe("C1");
+    expect(normalizeReaderLevel("D7")).toBeUndefined();
+    expect(normalizeReaderLevel(null)).toBeUndefined();
+  });
+
+  it("без явного уровня берёт уровень профиля", () => {
+    expect(resolveReaderLevel({ profileLevel: "B2" })).toMatchObject({
+      level: "B2",
+      source: "profile",
+    });
+    expect(resolveReaderLevel({ requested: null, profileLevel: "C1" })).toMatchObject({
+      level: "C1",
+      source: "profile",
+    });
+  });
+
+  it("явный уровень в пределах ±1 уважается", () => {
+    expect(resolveReaderLevel({ requested: "A2", profileLevel: "B1" })).toMatchObject({
+      level: "A2",
+      source: "requested",
+    });
+    expect(resolveReaderLevel({ requested: "B2", profileLevel: "B1" })).toMatchObject({
+      level: "B2",
+      source: "requested",
+    });
+    expect(resolveReaderLevel({ requested: "B1", profileLevel: "B1" })).toMatchObject({
+      level: "B1",
+      source: "requested",
+    });
+  });
+
+  it("явный уровень далеко от профиля подтягивается до границы ±1", () => {
+    expect(resolveReaderLevel({ requested: "A1", profileLevel: "C1" })).toMatchObject({
+      level: "B2",
+      source: "clamped",
+      adjustedFrom: "A1",
+      requestedLevel: "A1",
+    });
+    expect(resolveReaderLevel({ requested: "C2", profileLevel: "A1" })).toMatchObject({
+      level: "A2",
+      source: "clamped",
+      adjustedFrom: "C2",
+    });
+    expect(resolveReaderLevel({ requested: "A1", profileLevel: "A1" })).toMatchObject({
+      level: "A1",
+      source: "requested",
+    });
+  });
+
+  it("краевые случаи: нет профиля/нет уровня → A2 fallback, запрос без профиля уважается", () => {
+    expect(resolveReaderLevel({})).toMatchObject({ level: "A2", source: "fallback" });
+    expect(resolveReaderLevel({ profileLevel: "неизвестно" })).toMatchObject({
+      level: "A2",
+      source: "fallback",
+    });
+    expect(resolveReaderLevel({ requested: "B2" })).toMatchObject({
+      level: "B2",
+      source: "requested",
+    });
+    expect(resolveReaderLevel({ requested: "legacy", profileLevel: "b2" })).toMatchObject({
+      level: "B2",
+      source: "profile",
+    });
   });
 });
 

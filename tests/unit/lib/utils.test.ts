@@ -45,15 +45,23 @@ function makeProfile(overrides: Partial<StudentProfile> = {}): StudentProfile {
 }
 
 describe("bumpStreak", () => {
-  it("raises the counter when the last active day is before today", () => {
-    const result = bumpStreak(makeProfile(), "2026-03-03");
+  it("raises the counter when the last active day was yesterday", () => {
+    // Серия продолжается только при активности на СЛЕДУЮЩИЙ день:
+    // пропущенный день её прерывает (см. profileUtils.test.ts).
+    const result = bumpStreak(
+      makeProfile({ streakDays: 3, streakRecord: 3, lastActiveDate: "2026-03-02" }),
+      "2026-03-03",
+    );
     expect(result.streakDays).toBe(4);
     expect(result.streakRecord).toBe(4);
     expect(result.lastActiveDate).toBe("2026-03-03");
   });
 
   it("keeps streakRecord as a high-water mark", () => {
-    const result = bumpStreak(makeProfile({ streakDays: 3, streakRecord: 9 }), "2026-03-03");
+    const result = bumpStreak(
+      makeProfile({ streakDays: 3, streakRecord: 9, lastActiveDate: "2026-03-02" }),
+      "2026-03-03",
+    );
     expect(result.streakDays).toBe(4);
     expect(result.streakRecord).toBe(9);
   });
@@ -85,6 +93,14 @@ describe("bumpStreak", () => {
     expect(nextDay).not.toBe(profile);
     expect(nextDay).not.toHaveProperty("stats");
     expect(nextDay).not.toHaveProperty("grammarPath");
+  });
+
+  it("legacy-профиль без lastActiveDate начинает серию заново", () => {
+    // Неизвестно, был ли ученик активен вчера, — серию не продолжаем.
+    const result = bumpStreak(makeProfile({ streakDays: 3, streakRecord: 9 }), "2026-03-03");
+    expect(result.streakDays).toBe(1);
+    expect(result.streakRecord).toBe(9);
+    expect(result.lastActiveDate).toBe("2026-03-03");
   });
 
   it("spreading its result over another update leaves other fields intact", () => {

@@ -334,12 +334,13 @@ export function SpeakingSectionScreen({
     wpm: number,
   ): Promise<SpeakingScore> {
     const prompt = buildSpeakingScoringPrompt(currentTask!, transcript, durationSec, wpm);
-    return llmGenerateObject<SpeakingScore>(
+    const raw = await llmGenerateObject<SpeakingScore>(
       selectedModelId,
       "speakingScoreSchema",
       prompt,
       SPEAKING_SCORING_SYSTEM,
     );
+    return normalizeSpeakingScore(raw);
   }
 
   function handleNextTask() {
@@ -444,6 +445,12 @@ export function SpeakingSectionScreen({
     return (
       <div className="flex-1 flex flex-col min-h-0 bg-white">
         <div className="h-[52px] px-4 flex items-center justify-between shrink-0 border-b border-[#ebebeb] bg-[#1E3A5F] text-white">
+          <button
+            onClick={onExit}
+            className="text-[11px] opacity-70 hover:opacity-100 transition-opacity"
+          >
+            ← Выход
+          </button>
           <div className="text-[10px] opacity-60 tracking-wider uppercase">
             SPEAKING · {taskLabel} · READING
           </div>
@@ -466,6 +473,12 @@ export function SpeakingSectionScreen({
     return (
       <div className="flex-1 flex flex-col min-h-0 bg-white">
         <div className="h-[52px] px-4 flex items-center justify-between shrink-0 border-b border-[#ebebeb] bg-[#2D6A4F] text-white">
+          <button
+            onClick={onExit}
+            className="text-[11px] opacity-70 hover:opacity-100 transition-opacity"
+          >
+            ← Выход
+          </button>
           <div className="text-[10px] opacity-60 tracking-wider uppercase">
             SPEAKING · {taskLabel} · LISTENING
           </div>
@@ -502,6 +515,12 @@ export function SpeakingSectionScreen({
     return (
       <div className="flex-1 flex flex-col min-h-0 bg-white">
         <div className="h-[52px] px-4 flex items-center justify-between shrink-0 border-b border-[#ebebeb] bg-[#7B3F00] text-white">
+          <button
+            onClick={onExit}
+            className="text-[11px] opacity-70 hover:opacity-100 transition-opacity"
+          >
+            ← Выход
+          </button>
           <div className="text-[10px] opacity-60 tracking-wider uppercase">
             SPEAKING · {taskLabel} · {taskTypeLabel} · PREPARATION
           </div>
@@ -617,6 +636,12 @@ export function SpeakingSectionScreen({
     return (
       <div className="flex-1 flex flex-col min-h-0 bg-white">
         <div className="h-[52px] px-4 flex items-center justify-between shrink-0 border-b border-[#ebebeb] bg-[#2D6A4F] text-white">
+          <button
+            onClick={onExit}
+            className="text-[11px] opacity-70 hover:opacity-100 transition-opacity"
+          >
+            ← Выход
+          </button>
           <div className="text-[10px] opacity-60 tracking-wider uppercase">
             SPEAKING · {taskLabel} · COMPLETED
           </div>
@@ -685,6 +710,48 @@ function ScoreCard({ label, score, max }: { label: string; score: number; max: n
       </div>
     </div>
   );
+}
+
+/**
+ * Приводит оценку Speaking к шкале 0-30.
+ *
+ * Рубрика ETS — 1-4 балла, а в разделе Speaking должно быть 0-30.
+ * Модель (даже с явным требованием в промпте) могла вернуть 3 или 4 вместо
+ * 12 или 25 — и тогда итоговый балл экзамена «разъезжался»: секция
+ * давала 4 из 30, а в сумме участвовало число не из той шкалы.
+ *
+ * Если модель вернула 1-4 (рубрика) — пересчитываем по правилу ETS
+ * (4/4 → 25, 3/4 → 19, 2/4 → 13, 1/4 → 6). Если вернула число вне
+ * 0-30 — обрезаем.
+ */
+export function normalizeSpeakingScore(raw: SpeakingScore): SpeakingScore {
+  const clamp = (n: number, lo: number, hi: number, fallback: number): number => {
+    if (!Number.isFinite(n)) return fallback;
+    return Math.min(hi, Math.max(lo, Math.round(n)));
+  };
+  const rubric = clamp(raw?.scores?.delivery ?? 1, 1, 4, 1);
+  const rubricLang = clamp(raw?.scores?.language_use ?? 1, 1, 4, 1);
+  const rubricTopic = clamp(raw?.scores?.topic_dev ?? 1, 1, 4, 1);
+  const avg = (rubric + rubricLang + rubricTopic) / 3;
+
+  // Модель могла вернуть 0-4 (рубрика) — пересчитываем; 0-30 — оставляем.
+  const rawEq = typeof raw?.toefl_equivalent === "number" ? raw.toefl_equivalent : NaN;
+  let eq: number;
+  if (!Number.isFinite(rawEq)) {
+    eq = Math.round((avg / 4) * 30);
+  } else if (rawEq <= 4 && rawEq >= 1) {
+    const byRubric = { 4: 25, 3: 19, 2: 13, 1: 6 } as Record<number, number>;
+    eq = byRubric[Math.round(rawEq)] ?? Math.round((rawEq / 4) * 30);
+  } else {
+    eq = clamp(rawEq, 0, 30, Math.round((avg / 4) * 30));
+  }
+
+  return {
+    ...raw,
+    scores: { delivery: rubric, language_use: rubricLang, topic_dev: rubricTopic },
+    total: clamp(raw?.total ?? rubric + rubricLang + rubricTopic, 3, 12, rubric + rubricLang + rubricTopic),
+    toefl_equivalent: clamp(eq, 0, 30, 0),
+  };
 }
 
 function createFallbackSpeakingScore(): SpeakingScore {

@@ -37,16 +37,34 @@ export const RECALL_VISIBLE = 8;
  * Строки фокуса: до limit самых частых категорий ошибок. Категория без
  * материала (пустая `latestCorrect`) пропускается — строка без конструкции
  * не рендерится вовсе (см. visual spec, состояние long content).
+ *
+ * `released` — категория, снятая из фокуса профиля (гистерезис): её не
+ * показываем, пока новых ошибок не станет больше, чем было на момент
+ * снятия. Без этого UI показывал категорию, которую тьютору давать уже
+ * нельзя (фокус снят — конструкция освоена), и ученик получал
+ * противоречивую картину: профиль говорит «снято», трек — «давай ещё».
+ *
+ * Сравнение категорий — без учёта регистра (см. errKey в learnerTrack.ts):
+ * категория приходит от модели как свободная строка.
  */
 export function buildFocusItems(
   stats: ErrorCategoryStat[],
   grammarPath: GrammarLevel[],
   limit = FOCUS_LIMIT,
+  released?: { category: string; count: number } | null,
 ): FocusItem[] {
   const items: FocusItem[] = [];
   for (const stat of stats) {
     const construct = stat.latestCorrect.trim();
     if (!construct) continue;
+    // Снятая категория возвращается в трек только при росте частоты.
+    if (
+      released &&
+      released.category.trim().toLowerCase() === stat.category.trim().toLowerCase() &&
+      stat.count <= released.count
+    ) {
+      continue;
+    }
     const topic = findGrammarTopic(construct, grammarPath);
     items.push({
       key: `${stat.category}:${construct}`,

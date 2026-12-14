@@ -3,7 +3,7 @@ import { ChatHeader } from "./ChatHeader";
 import { ChatMessages } from "./ChatMessages";
 import { ChatInput } from "./ChatInput";
 import { Sidebar } from "./Sidebar";
-import { EmptyState } from "./EmptyState";
+import { PersonalizedEmptyState } from "./PersonalizedEmptyState";
 import { RoadmapPanel } from "./RoadmapPanel";
 import { Toast } from "./Toast";
 import { ErrorBoundary } from "./ErrorBoundary";
@@ -24,13 +24,15 @@ import { ReaderLibrary } from "./reader/ReaderLibrary";
 import { useProfileSync } from "@/hooks/useProfileSync";
 import { useProactiveInitiation } from "@/hooks/useProactiveInitiation";
 import { markStudentInput } from "@/lib/proactive";
-import { updateQuizStateDb } from "@/lib/db";
+import { fetchSavedVocabWords, saveVocabularyWords, updateQuizStateDb } from "@/lib/db";
 import { resolveChatProjectPrompt } from "@/lib/chatProjectPrompt";
 import { logger } from "@/lib/logger";
 import type { AttachmentData } from "@/lib/attachments/types";
 import type { QuizStateData } from "@/types/chat";
 import type { ActiveQuiz } from "@/types/quiz";
 import type { Roadmap } from "@/types/roadmap";
+import type { ReaderGlossaryEntry } from "@/types/reader";
+import type { ReaderLevel } from "@/lib/reader/level";
 
 /**
  * Авто-промпт intro-юнита (краткое введение без правил — анонс темы).
@@ -50,12 +52,53 @@ function buildLessonPrompt(
   unitTitle: string,
   unitDescription: string,
 ): string {
-  return `Проведи полный урок по теме "${topics}" для уровня ${level}. Это юнит "${unitTitle}". Описание юнита: ${unitDescription}. Нужны все части урока: объяснение правила, слова и фразы и практика с мини-квизом.`;
+  return `Проведи полный урок по теме "${topics}" для уровня ${level}. Это юнит "${unitTitle}". Описание юнита: ${unitDescription}. Нужны все части урока: объяснение правила, слова и фразы и практика с мини-квизом. Сделай урок практико-ориентированным: если юнит про реальную ситуацию (аэропорт, отель, собеседование), грамматика и лексика должны обслуживать эту ситуацию, а квиз — проверять употребление в ней, а не только знание формулы.`;
 }
 
 /** Уровень для промптов: фактический CEFR важнее enum-ярлыка (F4). */
 function roadmapLevel(roadmap: Roadmap): string {
   return roadmap.cefrLevel ?? roadmap.level;
+}
+
+/** Авто-промпт функционального урока: роутер должен выбрать startPracticalLesson. */
+function buildPracticalLessonPrompt(
+  level: string,
+  topics: string,
+  unitTitle: string,
+  unitDescription: string,
+  review = false,
+): string {
+  return `Проведи практический урок по теме "${topics}" для уровня ${level}. Это юнит "${unitTitle}". Описание юнита: ${unitDescription}. ${review ? "Это итоговое повторение: смешай пройденные функции и фразы, не вводи новую теорию. " : ""}Нужны ключевые фразы для реальной ситуации, диалог-образец, коммуникативное задание и мини-квиз на выбор уместной фразы. Не превращай урок в грамматическую лекцию.`;
+}
+
+function isPracticalKind(unit: Roadmap["units"][number], roadmapGoal: string): boolean {
+  if (unit.lessonKind === "practical") return true;
+  // В грамматическом roadmap «повторение» — это mixed grammar practice,
+  // а не функциональный урок из другого домена.
+  if (unit.lessonKind === "review") {
+    return !/грамматическ/iu.test(roadmapGoal);
+  }
+  return false;
+}
+
+function buildUnitPrompt(
+  level: string,
+  unit: Roadmap["units"][number],
+  roadmapGoal: string,
+): string {
+  const topics = unit.suggestedTopics.length > 0 ? unit.suggestedTopics.join(", ") : unit.title;
+  if (unit.type === "intro") {
+    return buildIntroPrompt(level, unit.title, unit.description);
+  }
+  return isPracticalKind(unit, roadmapGoal)
+    ? buildPracticalLessonPrompt(
+        level,
+        topics,
+        unit.title,
+        unit.description,
+        unit.lessonKind === "review",
+      )
+    : buildLessonPrompt(level, topics, unit.title, unit.description);
 }
 
 function ChatContent() {
@@ -167,7 +210,6 @@ function ChatContent() {
     setBoundChatId(chatId);
   }, []);
   const initialLoadDoneRef = useRef(false);
-  const lastAdvancedQuizRef = useRef<string | null>(null);
   const pendingGrammarStartRef = useRef<{
     topic: string;
     unitTitle: string;
@@ -261,17 +303,37 @@ function ChatContent() {
   const handleRoadmapCreated = useCallback(
     (roadmap: import("@/types/roadmap").Roadmap) => {
       if (!activeChatId) return;
+      const sourceTopic = sourceTopicRef.current?.trim() || null;
+      // План, созданный из Grammar Path, обязан оставаться грамматическим.
+      // Даже если слабая модель пометила юниты practical, принудительно
+      // возвращаем grammar/review: иначе вместо урока темы запустится
+      // функциональная практика из чужого домена.
+      const effectiveRoadmap = sourceTopic
+        ? {
+            ...roadmap,
+            goal: `изучить грамматическую тему «${sourceTopic}»`,
+            units: roadmap.units.map((unit) => ({
+              ...unit,
+              lessonKind:
+                unit.type === "lesson"
+                  ? unit.lessonKind === "review"
+                    ? ("review" as const)
+                    : ("grammar" as const)
+                  : unit.lessonKind,
+            })),
+          }
+        : roadmap;
       const chatDbReady = waitForChatDb(activeChatId);
       createRoadmapEntry(
         {
-          ...roadmap,
+          ...effectiveRoadmap,
           chatId: activeChatId,
-          sourceTopicName: sourceTopicRef.current ?? undefined,
+          sourceTopicName: sourceTopic ?? undefined,
         },
         chatDbReady,
       );
       sourceTopicRef.current = null;
-      const firstUnit = roadmap.units[0];
+      const firstUnit = effectiveRoadmap.units[0];
       if (firstUnit) {
         pendingGrammarStartRef.current = {
           topic: firstUnit.suggestedTopics[0] || firstUnit.title,
@@ -329,6 +391,7 @@ function ChatContent() {
     roadmapContext,
     onRoadmapCreated: handleRoadmapCreated,
     getActiveRoadmap: handleGetActiveRoadmap,
+    getSourceTopic: () => sourceTopicRef.current,
     onChatError: (msg) => setErrorToast(msg),
     onReplySettled: handleReplySettled,
     onLessonStart: markTopicStarted,
@@ -398,6 +461,19 @@ function ChatContent() {
   const displayMessages = isLiveChat ? messages : (activeChat?.messages ?? []);
   const handleQuizCompleteRef = useRef(handleQuizComplete);
   handleQuizCompleteRef.current = handleQuizComplete;
+  /** Какой lesson-юнит реально сдал квиз (для отметки темы в профиле). */
+  const passedQuizUnitRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (activeQuiz?.isCompleted && activeQuiz.isPassed && activeRoadmapUnit?.type !== "intro") {
+      passedQuizUnitRef.current = activeRoadmapUnit?.id ?? null;
+    }
+  }, [
+    activeQuiz?.isCompleted,
+    activeQuiz?.isPassed,
+    activeRoadmapUnit?.id,
+    activeRoadmapUnit?.type,
+  ]);
 
   // Restore messages from active chat on mount
   useEffect(() => {
@@ -528,61 +604,6 @@ function ChatContent() {
       }
     }
   }, [isLoading, currentRoadmap, sendHiddenPrompt]);
-
-  // Auto-advance roadmap when quiz is passed (fires immediately, no click needed)
-  useEffect(() => {
-    if (
-      !activeQuiz?.isCompleted ||
-      !activeQuiz?.isPassed ||
-      !activeChatId ||
-      !currentRoadmap ||
-      activeQuiz.messageId === lastAdvancedQuizRef.current
-    )
-      return;
-
-    lastAdvancedQuizRef.current = activeQuiz.messageId;
-
-    const activeUnit = currentRoadmap.units.find((u) => u.status === "in_progress");
-    if (!activeUnit) return;
-
-    // Lesson unit completed
-    if (activeUnit.type === "intro") return;
-
-    // Mark completed unit topics in profile
-    for (const topic of activeUnit.suggestedTopics) {
-      markTopicCompletedFromRoadmap(topic, {
-        strong: [],
-        weak: [],
-        tip: [],
-        comment: `Юнит "${activeUnit.title}" пройден`,
-      });
-    }
-
-    // Advance to next unit
-    const nextUnit = advanceToNextUnit(activeChatId);
-    if (nextUnit && nextUnit.type === "lesson") {
-      const nextTopics =
-        nextUnit.suggestedTopics.length > 0 ? nextUnit.suggestedTopics.join(", ") : nextUnit.title;
-      sendHiddenPrompt(
-        buildLessonPrompt(
-          roadmapLevel(currentRoadmap),
-          nextTopics,
-          nextUnit.title,
-          nextUnit.description,
-        ),
-        { id: nextUnit.id, chatId: activeChatId },
-      );
-    }
-    handleQuizCompleteRef.current(true);
-  }, [
-    activeQuiz?.isCompleted,
-    activeQuiz?.isPassed,
-    activeChatId,
-    currentRoadmap,
-    advanceToNextUnit,
-    markTopicCompletedFromRoadmap,
-    sendHiddenPrompt,
-  ]);
 
   const handleChatSelect = useCallback(
     (chatId: string) => {
@@ -805,20 +826,58 @@ function ChatContent() {
     ],
   );
 
+  /**
+   * Закрывает текущий lesson-юнит и активирует следующий. Вызывается только
+   * явным действием ученика («Следующий юнит →»), поэтому нет гонки с
+   * фоновой генерацией и никто не перескакивает через юнит.
+   */
+  const completeActiveLessonUnit = useCallback(() => {
+    if (!activeChatId || !currentRoadmap) return null;
+    const activeUnit = currentRoadmap.units.find((u) => u.status === "in_progress");
+    if (!activeUnit || activeUnit.type === "intro") return null;
+
+    // Фиксируем результат квиза в профиле до смены активного юнита. true —
+    // не очищать карточку результата: ученик ещё может её читать.
+    if (activeQuiz?.isCompleted) {
+      handleQuizCompleteRef.current(true);
+    }
+
+    const passedQuiz = passedQuizUnitRef.current === activeUnit.id;
+    if (passedQuiz) {
+      const topicsToComplete = new Set(
+        [...activeUnit.suggestedTopics, currentRoadmap.sourceTopicName].filter(
+          (topic): topic is string => Boolean(topic?.trim()),
+        ),
+      );
+      for (const topic of topicsToComplete) {
+        markTopicCompletedFromRoadmap(topic, {
+          strong: [],
+          weak: [],
+          tip: [],
+          comment: `Юнит "${activeUnit.title}" пройден`,
+        });
+      }
+    }
+    passedQuizUnitRef.current = null;
+    return advanceToNextUnit(activeChatId);
+  }, [
+    activeChatId,
+    currentRoadmap,
+    activeQuiz?.isCompleted,
+    advanceToNextUnit,
+    markTopicCompletedFromRoadmap,
+  ]);
+
   const handleAdvanceFromIntro = useCallback(() => {
     if (!activeChatId || !currentRoadmap) return;
     const nextUnit = advanceIntroUnit(activeChatId);
     if (nextUnit) {
-      const topics =
-        nextUnit.suggestedTopics.length > 0 ? nextUnit.suggestedTopics.join(", ") : nextUnit.title;
       sendHiddenPrompt(
-        buildLessonPrompt(
-          roadmapLevel(currentRoadmap),
-          topics,
-          nextUnit.title,
-          nextUnit.description,
-        ),
-        { id: nextUnit.id, chatId: activeChatId },
+        buildUnitPrompt(roadmapLevel(currentRoadmap), nextUnit, currentRoadmap.goal),
+        {
+          id: nextUnit.id,
+          chatId: activeChatId,
+        },
       );
     }
   }, [activeChatId, currentRoadmap, advanceIntroUnit, sendHiddenPrompt]);
@@ -839,35 +898,20 @@ function ChatContent() {
       logger.info("[ChatCard] advance:discard-stale", activeQuiz.messageId);
       discardQuiz();
     }
-    const nextUnit = advanceToNextUnit(activeChatId);
+    const nextUnit = completeActiveLessonUnit();
     if (!nextUnit) return;
-    const topics =
-      nextUnit.suggestedTopics.length > 0 ? nextUnit.suggestedTopics.join(", ") : nextUnit.title;
-    const unitRef = { id: nextUnit.id, chatId: activeChatId };
-    if (nextUnit.type === "lesson") {
-      sendHiddenPrompt(
-        buildLessonPrompt(
-          roadmapLevel(currentRoadmap),
-          topics,
-          nextUnit.title,
-          nextUnit.description,
-        ),
-        unitRef,
-      );
-    } else if (nextUnit.type === "intro") {
-      sendHiddenPrompt(
-        buildIntroPrompt(roadmapLevel(currentRoadmap), nextUnit.title, nextUnit.description),
-        unitRef,
-      );
-    }
+    sendHiddenPrompt(buildUnitPrompt(roadmapLevel(currentRoadmap), nextUnit, currentRoadmap.goal), {
+      id: nextUnit.id,
+      chatId: activeChatId,
+    });
   }, [
     isLoading,
     activeRoadmapUnit,
     activeChatId,
     currentRoadmap,
     activeQuiz,
-    advanceToNextUnit,
     discardQuiz,
+    completeActiveLessonUnit,
     sendHiddenPrompt,
   ]);
 
@@ -882,13 +926,10 @@ function ChatContent() {
 
     resumeUnit(activeChatId, unit.id);
 
-    const topics = unit.suggestedTopics.length > 0 ? unit.suggestedTopics.join(", ") : unit.title;
-    const prompt =
-      unit.type === "intro"
-        ? buildIntroPrompt(roadmapLevel(currentRoadmap), unit.title, unit.description)
-        : buildLessonPrompt(roadmapLevel(currentRoadmap), topics, unit.title, unit.description);
-
-    sendHiddenPrompt(prompt, { id: unit.id, chatId: activeChatId });
+    sendHiddenPrompt(buildUnitPrompt(roadmapLevel(currentRoadmap), unit, currentRoadmap.goal), {
+      id: unit.id,
+      chatId: activeChatId,
+    });
   }, [isLoading, activeChatId, currentRoadmap, activeRoadmapUnit, resumeUnit, sendHiddenPrompt]);
 
   const handleSend = useCallback(() => {
@@ -930,6 +971,30 @@ function ChatContent() {
     setInput,
     clearAttachments,
   ]);
+
+  /**
+   * Интеграция чтения со словарём: глоссарий книги сохраняет слова в тот же
+   * SRS-словарь, что уроки и профиль. Функции стабильны — ReaderGlossary не
+   * перезапрашивает сохранённое на каждом рендере ChatCard.
+   */
+  const handleLoadReaderSavedWords = useCallback(
+    (words: string[]) => fetchSavedVocabWords(words),
+    [],
+  );
+  const handleSaveReaderWord = useCallback(
+    async (entry: ReaderGlossaryEntry, level: ReaderLevel) => {
+      await saveVocabularyWords([
+        {
+          word: entry.word,
+          cefrLevel: level,
+          translation: entry.translation,
+          definition: entry.definition,
+          example: entry.example,
+        },
+      ]);
+    },
+    [],
+  );
 
   // ReaderCard error CTA: повтор — это повторная отправка последнего вопроса
   // пользователя (F4). Во время стрима не дублируем запрос.
@@ -992,8 +1057,17 @@ function ChatContent() {
           >
             <span className="w-2 h-2 rounded-full bg-[#d97740] shrink-0" aria-hidden="true" />
             <span className="flex-1">
-              Локальная модель недоступна — чат и другие AI-функции отключены. История, словарь,
-              планы и профиль работают.
+              {health.error ? (
+                <>
+                  Локальная модель недоступна: {health.error} Чат и другие AI-функции отключены.
+                  История, словарь, планы и профиль работают.
+                </>
+              ) : (
+                <>
+                  Локальная модель недоступна — чат и другие AI-функции отключены. История, словарь,
+                  планы и профиль работают.
+                </>
+              )}
             </span>
             <button
               type="button"
@@ -1006,7 +1080,12 @@ function ChatContent() {
           </div>
         )}
         {activeReaderId ? (
-          <ReaderView readerId={activeReaderId} onClose={handleCloseReader} />
+          <ReaderView
+            readerId={activeReaderId}
+            onClose={handleCloseReader}
+            loadSavedWords={handleLoadReaderSavedWords}
+            onSaveWord={handleSaveReaderWord}
+          />
         ) : isLibraryVisible ? (
           <ReaderLibrary
             onClose={handleHideLibrary}
@@ -1035,7 +1114,7 @@ function ChatContent() {
                 .find((t) => t.name === topicName)?.description;
               const levelCode = profile.cefr.current;
               startChatWithPrompt(
-                `Составь план изучения темы "${topicName}". ${description ? `Описание темы: ${description}.` : ""} Уровень: ${levelCode}. Разбей на 3-6 юнитов: теория, практика, сравнения.`,
+                `Создай учебный план. GOAL: изучить грамматическую тему «${topicName}». ${description ? `Описание темы: ${description}.` : ""} Уровень: ${levelCode}. Сделай 5-8 грамматических юнитов по этой теме: теория, формы, употребление и итоговое повторение. Не заменяй тему другими целями из профиля.`,
               );
               markDayActive();
             }}
@@ -1069,6 +1148,11 @@ function ChatContent() {
                 onQuizAdvance={advanceQuizQuestion}
                 onQuizRetry={restartQuiz}
                 onQuizComplete={handleQuizComplete}
+                onContinueLesson={
+                  activeRoadmapUnit && activeRoadmapUnit.type !== "intro"
+                    ? handleAdvanceFromLesson
+                    : undefined
+                }
                 onOpenReader={handleOpenReader}
                 onRetryReader={handleRetryReader}
               />
@@ -1096,7 +1180,7 @@ function ChatContent() {
           </>
         ) : (
           <>
-            <EmptyState onSuggestionSelect={setInput} />
+            <PersonalizedEmptyState profile={profile} onSuggestionSelect={setInput} />
             <div className="shrink-0">
               <ChatInput
                 value={input}

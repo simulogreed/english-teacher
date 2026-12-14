@@ -144,3 +144,55 @@ describe("QuizCard: перезапуск квиза", () => {
     expect(onAnswer).toHaveBeenLastCalledWith(0);
   });
 });
+
+describe("QuizCard: «Продолжить →» и следующий юнит плана (F8)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("у активного сданного квиза roadmap-юнита «Продолжить» открывает следующий юнит", () => {
+    const onContinueLesson = vi.fn();
+    render(
+      <QuizCard
+        {...cardProps(
+          activeQuiz({ isCompleted: true, isPassed: true, score: 1, userAnswers: [0] }),
+        )}
+        onContinueLesson={onContinueLesson}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Продолжить →" }));
+    expect(onContinueLesson).toHaveBeenCalledTimes(1);
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+
+  it("без roadmap-юнита «Продолжить» просто закрывает результат", () => {
+    render(
+      <QuizCard
+        {...cardProps(
+          activeQuiz({ isCompleted: true, isPassed: true, score: 1, userAnswers: [0] }),
+        )}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Продолжить →" }));
+    expect(onComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it("историческая карточка сданного квиза не показывает действий", () => {
+    const completed: CompletedQuizState = {
+      messageId: "quiz-1",
+      score: 1,
+      isPassed: true,
+      retryCount: 0,
+      questionsCount: 1,
+    };
+
+    render(
+      <QuizCard {...cardProps(null, [completed])} onContinueLesson={vi.fn()} />,
+    );
+
+    expect(screen.getByText("Отлично!")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Продолжить →" })).toBeNull();
+  });
+});

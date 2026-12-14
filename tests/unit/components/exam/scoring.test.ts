@@ -136,9 +136,28 @@ describe("scoreReadingListening", () => {
   it("counts the selected Reading answers into a non-zero readingCorrect", () => {
     const test = makeTest([makePassage([basicQuestion(0)]), makePassage([basicQuestion(2)])]);
 
-    const scores = scoreReadingListening(test, { 0: "A", 10: "C" }, [], {});
+    // Ключи — по фактической длине пассажей: первый пассаж занимает
+    // вопросы 0..0, второй начинается с 1. Раньше ключ был pIdx * 10,
+    // и при пассаже из одного вопроса ответы пассажей пересекались.
+    const scores = scoreReadingListening(test, { 0: "A", 1: "C" }, [], {});
 
     expect(scores.reading).toEqual({ correct: 2, total: 2 });
+  });
+
+  it("не смешивает ответы пассажей разной длины (регресс: ключ pIdx * 10)", () => {
+    // Пассажи разной длины: 1 и 3 вопроса. Со старой схемой (pIdx * 10)
+    // второй пассаж начинался бы с ключа 10, а здесь — с ключа 1.
+    const test = makeTest([
+      makePassage([basicQuestion(0)]),
+      makePassage([basicQuestion(0), basicQuestion(1), basicQuestion(2)]),
+    ]);
+
+    // Ключи: пассаж 1 — вопрос 0 (верный A), пассаж 2 — вопросы 1, 2, 3
+    // (верные A, B, C). Схема pIdx * 10 дала бы пассажу 2 ключи 10..12,
+    // и ответы не нашли бы своих вопросов.
+    const scores = scoreReadingListening(test, { 0: "A", 1: "A", 2: "B", 3: "C" }, [], {});
+
+    expect(scores.reading).toEqual({ correct: 4, total: 4 });
   });
 
   it("treats a wrong or missing Reading answer as incorrect", () => {

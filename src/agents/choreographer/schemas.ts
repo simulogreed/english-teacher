@@ -1,30 +1,43 @@
 import { z } from "zod";
 
 export const grammarSchema = z.object({
-  title: z.string().min(1).describe("Lesson title"),
-  subtitle: z.string().min(1).describe("Warm intro in Russian"),
-  ruleSummary: z.string().min(1).describe("Cheat sheet summary"),
+  title: z.string().min(1).max(160).describe("Lesson title"),
+  subtitle: z.string().min(1).max(1_200).describe("Warm intro in Russian"),
+  ruleSummary: z.string().min(1).max(800).describe("Cheat sheet summary"),
+  /**
+   * Короткие can-do цели. Поле optional для обратной совместимости с
+   * сохранёнными материалами; новый промпт просит модель всегда его заполнять.
+   */
+  objectives: z
+    .array(z.string().min(1).max(240))
+    .min(1)
+    .max(4)
+    .optional()
+    .describe("1-4 observable learning outcomes in Russian"),
   rules: z
     .array(
       z.object({
-        label: z.string().min(1).describe("Rule label"),
-        formula: z.string().min(1).describe("Grammar formula"),
-        explanation: z.string().min(1).describe("Form construction"),
+        label: z.string().min(1).max(160).describe("Rule label"),
+        formula: z.string().min(1).max(300).describe("Grammar formula"),
+        explanation: z.string().min(1).max(2_500).describe("Form construction"),
         examples: z
           .array(
             z.object({
-              sentence: z.string().min(1).describe("English example"),
-              translation: z.string().min(1).describe("Russian translation"),
+              sentence: z.string().min(1).max(500).describe("English example"),
+              translation: z.string().min(1).max(500).describe("Russian translation"),
             }),
           )
-          .min(2)
+          // Sanitizer может оставить одно валидное предложение после отбраковки.
+          // Промпт при этом просит 2-4: quality gate ослабляет контракт, а не
+          // молча отдаёт данные, не проходящие схему.
+          .min(1)
           .max(4),
         exceptions: z
           .array(
             z.object({
-              case: z.string().min(1).describe("Exception case"),
-              detail: z.string().min(1).describe("Explanation"),
-              example: z.string().min(1).describe("Example"),
+              case: z.string().min(1).max(160).describe("Exception case"),
+              detail: z.string().min(1).max(1_000).describe("Explanation"),
+              example: z.string().min(1).max(500).describe("Example"),
             }),
           )
           .min(0)
@@ -37,13 +50,102 @@ export const grammarSchema = z.object({
   usageScenarios: z
     .array(
       z.object({
-        situation: z.string().min(1).describe("Scenario label"),
-        description: z.string().min(1).describe("When this applies"),
+        situation: z.string().min(1).max(160).describe("Scenario label"),
+        description: z.string().min(1).max(1_200).describe("When this applies"),
         examples: z
           .array(
             z.object({
-              sentence: z.string().min(1).describe("Example"),
-              translation: z.string().min(1).describe("Russian translation"),
+              sentence: z.string().min(1).max(500).describe("Example"),
+              translation: z.string().min(1).max(500).describe("Russian translation"),
+            }),
+          )
+          .min(1)
+          .max(2),
+      }),
+    )
+    // 1 — нижняя граница после delivery-first очистки; промпт просит 2-4.
+    .min(1)
+    .max(4),
+  commonMistakes: z
+    .array(
+      z.object({
+        mistake: z.string().min(1).max(500).describe("Wrong sentence"),
+        correction: z.string().min(1).max(500).describe("Correct version"),
+        why: z.string().min(1).max(1_000).describe("Why it's wrong"),
+      }),
+    )
+    .min(1)
+    .max(3)
+    .optional(),
+  memoryHook: z.string().min(1).max(600).describe("Catchy memory phrase"),
+});
+
+/**
+ * Поэтапная генерация грамматики: сначала маленький план урока, затем
+ * отдельные запросы на каждое правило и на usage/mistakes. Это снижает
+ * нагрузку на локальную 3B–4B модель и не даёт ей копировать few-shot пример
+ * вместо запрошенной темы.
+ */
+export const grammarOutlineSchema = z.object({
+  title: z.string().min(1).max(160),
+  subtitle: z.string().min(1).max(1_200),
+  ruleSummary: z.string().min(1).max(800),
+  objectives: z.array(z.string().min(1).max(240)).min(1).max(4),
+  rulePlans: z
+    .array(
+      z.object({
+        label: z.string().min(1).max(160),
+        formula: z.string().min(1).max(300),
+      }),
+    )
+    .min(3)
+    .max(6),
+  usageSituations: z
+    .array(
+      z.object({
+        situation: z.string().min(1).max(160),
+        description: z.string().min(1).max(800),
+      }),
+    )
+    .min(2)
+    .max(4),
+  memoryHook: z.string().min(1).max(600),
+});
+
+export const grammarRuleDetailSchema = z.object({
+  explanation: z.string().min(1).max(2_500),
+  examples: z
+    .array(
+      z.object({
+        sentence: z.string().min(1).max(500),
+        translation: z.string().min(1).max(500),
+      }),
+    )
+    .min(2)
+    .max(3),
+  exceptions: z
+    .array(
+      z.object({
+        case: z.string().min(1).max(160),
+        detail: z.string().min(1).max(1_000),
+        example: z.string().min(1).max(500),
+      }),
+    )
+    .max(2)
+    .optional(),
+});
+
+export const grammarExtrasSchema = z.object({
+  usageScenarios: z
+    .array(
+      z.object({
+        situation: z.string().min(1).max(160),
+        description: z.string().min(1).max(1_200),
+        examples: z
+          .array(
+            z.object({
+              sentence: z.string().min(1).max(500),
+              translation: z.string().min(1).max(500),
             }),
           )
           .min(1)
@@ -55,15 +157,90 @@ export const grammarSchema = z.object({
   commonMistakes: z
     .array(
       z.object({
-        mistake: z.string().min(1).describe("Wrong sentence"),
-        correction: z.string().min(1).describe("Correct version"),
-        why: z.string().min(1).describe("Why it's wrong"),
+        mistake: z.string().min(1).max(500),
+        correction: z.string().min(1).max(500),
+        why: z.string().min(1).max(1_000),
       }),
     )
     .min(1)
     .max(3)
     .optional(),
-  memoryHook: z.string().min(1).describe("Catchy memory phrase"),
+});
+
+/**
+ * Практический (функциональный) урок: не грамматическая лекция, а репетиция
+ * реальной ситуации. Ученик получает фразы, диалог-образец и продуктивное
+ * задание, а квиз проверяет выбор фразы в контексте.
+ */
+export const practicalLessonSchema = z.object({
+  title: z.string().min(1).max(160).describe("Practical lesson title"),
+  subtitle: z.string().min(1).max(1_200).describe("Warm intro in Russian"),
+  objectives: z
+    .array(z.string().min(1).max(240))
+    .min(1)
+    .max(4)
+    .describe("1-4 observable communicative outcomes in Russian"),
+  scenario: z.object({
+    title: z.string().min(1).max(160).describe("Situation name, e.g. 'At the airport check-in'"),
+    setting: z
+      .string()
+      .min(1)
+      .max(800)
+      .describe("Where and when the situation happens, in Russian"),
+    goal: z.string().min(1).max(500).describe("What the student must achieve, in Russian"),
+    roles: z
+      .array(
+        z.object({
+          role: z.string().min(1).max(200).describe("Role name, e.g. 'Passenger'"),
+          task: z.string().min(1).max(400).describe("What this role does, in Russian"),
+        }),
+      )
+      .min(2)
+      .max(3),
+  }),
+  keyPhrases: z
+    .array(
+      z.object({
+        phrase: z.string().min(1).max(300).describe("Useful English phrase/chunk"),
+        translation: z.string().min(1).max(400).describe("Natural Russian translation"),
+        whenToUse: z.string().min(1).max(500).describe("When to use it, in Russian"),
+        example: z.string().min(1).max(500).describe("Short English example in the situation"),
+      }),
+    )
+    .min(4)
+    .max(8)
+    .describe("4-8 key functional phrases for this situation"),
+  dialogue: z
+    .array(
+      z.object({
+        speaker: z.string().min(1).max(120).describe("Role/speaker name"),
+        line: z.string().min(1).max(500).describe("English line"),
+        translation: z.string().min(1).max(500).describe("Russian translation"),
+      }),
+    )
+    .min(4)
+    .max(10)
+    .describe("Model dialogue showing the phrases in action"),
+  commonMistakes: z
+    .array(
+      z.object({
+        mistake: z.string().min(1).max(500).describe("Typical wrong phrase"),
+        correction: z.string().min(1).max(500).describe("Correct phrase"),
+        why: z.string().min(1).max(1_000).describe("Short explanation in Russian"),
+      }),
+    )
+    .min(1)
+    .max(3)
+    .optional(),
+  productionTask: z.object({
+    prompt: z.string().min(1).max(800).describe("Communicative task in Russian"),
+    checklist: z
+      .array(z.string().min(1).max(300))
+      .min(2)
+      .max(5)
+      .describe("What the student's answer should include"),
+  }),
+  memoryHook: z.string().min(1).max(500).describe("Short memorable phrase"),
 });
 
 /**
@@ -260,30 +437,48 @@ export const quizAnalysisSchema = z.object({
 export const roadmapSchema = z.object({
   goal: z
     .string()
+    .min(1)
+    .max(500)
     .describe("What the student wants to achieve, e.g. 'improve grammar for B2 exam'"),
   level: z.enum(["beginner", "intermediate", "advanced"]).describe("Student's current level"),
   cefrLevel: z
     .string()
+    .min(1)
+    .max(40)
     .describe(
       "Текущий CEFR ученика из PROFILE, не целевой уровень из цели (например, цель B1 при текущем A2 → cefrLevel A2)",
     ),
   units: z
     .array(
       z.object({
-        title: z.string().describe("Unit title, e.g. 'Present Simple vs Present Continuous'"),
-        description: z.string().describe("1-2 sentences about what this unit covers"),
+        title: z
+          .string()
+          .min(1)
+          .max(160)
+          .describe("Unit title, e.g. 'Present Simple vs Present Continuous'"),
+        description: z
+          .string()
+          .min(1)
+          .max(700)
+          .describe("1-2 sentences about what this unit covers"),
         type: z
           .enum(["intro", "lesson"])
           .default("lesson")
           .describe(
             "intro = overview without deep grammar, lesson = specific sub-topic with rules + quiz",
           ),
-        suggestedTopics: z
-          .array(z.string())
-          .min(0)
-          .max(5)
+        lessonKind: z
+          .enum(["grammar", "practical", "review"])
+          .default("grammar")
           .describe(
-            "Specific grammar topic names, e.g. ['Present Simple affirmative', 'Present Simple questions']. For intro: empty or broad topic.",
+            "lesson only: grammar = rule/form lesson; practical = real-life functional lesson; review = mixed retrieval practice",
+          ),
+        suggestedTopics: z
+          .array(z.string().min(1).max(160))
+          .min(0)
+          .max(3)
+          .describe(
+            "1-3 specific topic names per lesson, e.g. ['Present Simple affirmative', 'Present Simple questions']. For intro: empty.",
           ),
       }),
     )
@@ -646,4 +841,172 @@ export const readerAfterReadingSchema = z.object({
     .min(2)
     .max(3)
     .describe("2-3 discussion questions"),
+});
+
+// ─── TOEFL Reading: разбитая генерация ─────────────────────────
+//
+// Один большой JSON (пассаж + 10 вопросов) локальная модель 3B–4B
+// стабильно НЕ доводит: обрывает ответ на 8-м вопросе, а `jsonrepair`
+// превращает обрыв в вопрос с одним вариантом ответа. Поэтому
+// материал генерируется ДВУМЯ запросами:
+//
+//   1) toeflPassageTextSchema  — текст пассажа (плоский, без вложенности);
+//   2) toeflPassageQuestionsSchema — вопросы к готовому тексту.
+//
+// Каждый запрос помещается в один «экран» ответа модели, а вопросы
+// приходят уже по тексту, поэтому вопросы действительно по нему.
+
+/** Текст пассажа без вопросов — плоская структура, модель тянет её легко. */
+export const toeflPassageTextSchema = z.object({
+  id: z.number().describe("Passage index (1 or 2)"),
+  title: z.string().min(1).describe("Passage title"),
+  paragraphs: z
+    .array(z.string().min(1))
+    .min(3)
+    .max(12)
+    // Абзацы — ТОЛЬКО строки. Модель, увидев объектную форму
+    // {"text": "..."}, начинает открывать объекты и забывает их закрывать
+    // (в ответе остаются 14 незакрытых "{"), и такой JSON не чинится.
+    .describe("Array of paragraphs, each a plain STRING (not an object)"),
+  vocabularyWord: z.string().min(1).describe("One word from the passage used for Q8"),
+  vocabularyContext: z.string().min(1).describe("Sentence from the passage that contains the word"),
+  insertSentence: z.string().min(1).describe("Sentence to insert for Q9"),
+});
+
+/**
+ * Вопросы пассажа — по группам.
+ *
+ * Один запрос на все 10 вопросов локальная модель не вывозит: в
+ * «insert»-вопросе она теряет часть позиций [A]..[D], а типы вопросов
+ * путает (на месте vocabulary отдаёт basic). Поэтому вопросы запрашиваются
+ * НЕСКОЛЬКИМИ запросами, в каждом — вопросы ОДНОЙ формы:
+ *
+ *   - toeflBasicQuestionsSchema    — 7 вопросов basic (Q1-Q7);
+ *   - toeflVocabularyQuestionSchema — 1 вопрос vocabulary (Q8);
+ *   - toeflInsertQuestionSchema     — 1 вопрос insert (Q9);
+ *   - toeflProseSummarySchema       — 1 вопрос proseSummary (Q10).
+ *
+ * Формы различаются только структурой, поэтому в каждой группе у модели
+ * нет выбора, куда положить поля.
+ */
+
+/** Группа из семи обычных вопросов (Q1-Q7). */
+export const toeflBasicQuestionsSchema = z.object({
+  questions: z
+    .array(
+      z.object({
+        questionNumber: z.number().describe("Question number 1-7"),
+        question: z.string().min(1).describe("Question about the passage"),
+        options: z
+          .array(z.string().min(1))
+          .length(4)
+          .describe("EXACTLY 4 answer options, text only, no letters"),
+        correctIndex: z.number().min(0).max(3).describe("0-based index of the correct option"),
+      }),
+    )
+    .length(7)
+    .describe("EXACTLY 7 basic questions"),
+});
+
+/** Вопрос на слово в контексте (Q8). */
+export const toeflVocabularyQuestionSchema = z.object({
+  questionNumber: z.number().describe("Question number 8"),
+  word: z.string().min(1).describe("The word being tested"),
+  question: z.string().min(1).describe("Question asking for a synonym"),
+  options: z
+    .array(z.string().min(1))
+    .length(4)
+    .describe("EXACTLY 4 synonym options, text only, no letters"),
+  correctIndex: z.number().min(0).max(3).describe("0-based index of the correct option"),
+});
+
+/** Вопрос «вставь предложение» (Q9). */
+export const toeflInsertQuestionSchema = z.object({
+  questionNumber: z.number().describe("Question number 9"),
+  sentenceToInsert: z.string().min(1).describe("The sentence to insert"),
+  positions: z
+    .array(z.string().min(1))
+    .length(4)
+    .describe("EXACTLY 4 position descriptions, in the order A, B, C, D"),
+  correctPosition: z.enum(["A", "B", "C", "D"]).describe("Correct position"),
+});
+
+/** Вопрос «выбери 3 главные мысли» (Q10). */
+export const toeflProseSummarySchema = z.object({
+  questionNumber: z.number().describe("Question number 10"),
+  introSentence: z.string().min(1).describe("Fixed introductory sentence"),
+  options: z
+    .array(z.string().min(1))
+    .length(6)
+    .describe("EXACTLY 6 summary option texts, in the order A, B, C, D, E, F"),
+  correctLetters: z
+    .array(z.string().min(1))
+    .length(3)
+    .describe("EXACTLY 3 correct letters from A-F"),
+});
+
+// ─── TOEFL Listening: разбитая генерация ─────────────────────
+//
+// Как и в Reading, блок «транскрипт + 5-6 вопросов» одним запросом
+// локальная модель не доводит: обрывает JSON, и вопросы приходят
+// без части вариантов ответа. Поэтому блок собирается из двух
+// запросов: сначала транскрипт, потом вопросы к нему.
+
+/** Транскрипт аудиоблока — плоская структура. */
+export const toeflListeningAudioSchema = z.object({
+  title: z.string().min(1).describe("Display title for the audio player"),
+  topic: z.string().min(1).describe("Topic of the audio"),
+  subject_area: z.string().min(1).describe("Subject area"),
+  duration_sec: z.number().describe("Approximate duration in seconds"),
+  speakers: z
+    .array(
+      z.object({
+        id: z.string().min(1).describe("Speaker ID, e.g. 'professor'"),
+        name: z.string().min(1).describe("Full name"),
+        voice_hint: z.enum(["male", "female"]).describe("Voice hint for TTS"),
+      }),
+    )
+    .min(1)
+    .max(3),
+  transcript: z
+    .array(
+      z.object({
+        speaker_id: z.string().min(1).describe("Speaker ID reference"),
+        text: z.string().min(1).describe("Utterance text"),
+        timestamp_s: z.number().describe("Start timestamp in seconds"),
+      }),
+    )
+    .min(6)
+    .describe("At least 6 utterances"),
+});
+
+/** Вопросы Listening — плоские, без union-типов и вложенных опций. */
+export const toeflListeningQuestionsSchema = z.object({
+  questions: z
+    .array(
+      z.object({
+        question_id: z.string().min(1).describe("Unique question ID, e.g. 'q1'"),
+        question_type: z
+          .enum([
+            "gist_content",
+            "gist_purpose",
+            "detail",
+            "function",
+            "attitude",
+            "multi_select",
+            "table_match",
+          ])
+          .describe("Type of listening question"),
+        stem: z.string().min(1).describe("The question text"),
+        option_texts: z
+          .array(z.string().min(1))
+          .length(4)
+          .describe("EXACTLY 4 answer option texts, in order A,B,C,D"),
+        correct_ids: z.array(z.string().min(1)).describe("Correct option ids (A-D)"),
+        select_count: z.union([z.literal(1), z.literal(2)]).describe("How many to pick"),
+        explanation: z.string().describe("Why the answer is correct"),
+      }),
+    )
+    .min(3)
+    .describe("Questions for the block"),
 });

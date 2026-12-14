@@ -267,7 +267,14 @@ export function speakSequence(lines: SpeakLine[], options: SpeakOptions = {}): S
     const utterance = new SpeechSynthesisUtterance(chunk.text);
     utterance.lang = "en-US";
     utterance.rate = rate;
-    const voice = pickVoice(chunk.voiceHint, synth.getVoices());
+    const voices = synth.getVoices();
+    // Без voiceHint (чтение книги, тексты) нельзя молча брать voices[0]:
+    // в системе с русской локалью первым может оказаться ru-RU, и английский
+    // текст прочитается русским голосом. Сначала ищем английский голос.
+    const english = voices.filter((voice) => /^en/i.test(voice.lang));
+    const voice = chunk.voiceHint
+      ? pickVoice(chunk.voiceHint, voices)
+      : pickVoice(null, english.length > 0 ? english : voices);
     if (voice) utterance.voice = voice;
     utterance.onend = settle;
     utterance.onerror = () => {

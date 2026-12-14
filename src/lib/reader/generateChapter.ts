@@ -21,7 +21,7 @@ import {
   buildReaderRepairNote,
 } from "@/agents/choreographer/prompts";
 import { lemmatize, tokenize } from "@/lib/reader/lemmatize";
-import { checkEvidence, validateReaderChapter } from "@/lib/reader/validate";
+import { checkEvidence, checkNewWords, validateReaderChapter } from "@/lib/reader/validate";
 import { logger } from "@/lib/logger";
 import type {
   Reader,
@@ -29,9 +29,10 @@ import type {
   ReaderChapterInput,
   ReaderChapterPlan,
   ReaderPerson,
+  ReaderPlan,
   ReaderQuestion,
 } from "@/types/reader";
-import type { ReaderLevel } from "@/lib/reader/level";
+import { readerTextTokenBudget, type ReaderLevel } from "@/lib/reader/level";
 
 export interface GenerateChapterInput {
   reader: Reader;
@@ -60,15 +61,6 @@ type BookPlan = {
 };
 type JsonPlan = { title: string; people: ReaderPerson[] };
 
-/**
- * Бюджет проза-вызова главы, в токенах: 500–700 слов ≈ 1200. Без капа
- * Qwen3-4B при некоторых планах зацикливается без EOS и генерит до упора
- * контекста (>6 минут, live e2e 2026-10-26); здесь таймаута нет вовсе —
- * ReaderView зависал бы навсегда. Кап + frequencyPenalty (разрыв повторов)
- * держат вызов в ~35 с (см. READER_TEXT_MAX_OUTPUT_TOKENS в tools.ts).
- */
-const READER_TEXT_MAX_OUTPUT_TOKENS = 1_500;
-
 /** Текст главы — plain prose, отдельный вызов (без JSON-обёртки). */
 async function generateChapterText(
   plan: BookPlan,
@@ -76,13 +68,14 @@ async function generateChapterText(
   level: ReaderLevel,
   previousGlossary: string[],
   previousSummary: string | undefined,
+  learning: ReaderPlan["learningFocus"],
   repairNote?: string,
 ): Promise<string> {
   const result = await generateText({
     model: createModel("local"),
     temperature: LOCAL_LLM_TEMPERATURE,
     maxRetries: 0,
-    maxOutputTokens: READER_TEXT_MAX_OUTPUT_TOKENS,
+    maxOutputTokens: readerTextTokenBudget(level),
     frequencyPenalty: 0.3,
     prompt: buildReaderChapterTextPrompt({
       plan,
@@ -90,6 +83,7 @@ async function generateChapterText(
       level,
       previousGlossary,
       previousSummary,
+      learning,
       repairNote,
     }),
   });
@@ -105,9 +99,18 @@ async function generateChapterJson(
   chapter: ReaderChapterPlan,
   text: string,
   level: ReaderLevel,
+  properNouns: readonly string[],
   repairNote?: string,
 ): Promise<ChapterJson> {
-  const prompt = buildReaderChapterJsonPrompt({ plan, chapter, text, level, repairNote });
+  const newWords = checkNewWords(text, level, properNouns).newWords;
+  const prompt = buildReaderChapterJsonPrompt({
+    plan,
+    chapter,
+    text,
+    level,
+    newWords,
+    repairNote,
+  });
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
       const raw = await llmGenerateObject("local", "readerChapterJsonSchema", prompt);
@@ -129,6 +132,7 @@ function collectViolations(
   previousGlossaryLemmas: string[],
   previousSentences: string[],
   questions: ReaderQuestion[],
+  glossary: { word: string }[],
 ): string[] {
   const result = validateReaderChapter({
     level,
@@ -137,6 +141,7 @@ function collectViolations(
     previousGlossaryLemmas,
     previousSentences,
     evidence: questions[0]?.evidence,
+    glossary,
   });
   const violations = result.violations.map((violation) => violation.message);
   questions.slice(1).forEach((question, index) => {
@@ -174,6 +179,9 @@ export async function generateChapter({
     people: reader.people,
     chapters: reader.plan.chapters,
   };
+  // Фокус хранится в плане книги; у книг до переработки поля нет — книга
+  // продолжает генерироваться по уровню, без падения.
+  const learning = reader.plan.learningFocus;
   const jsonPlan: JsonPlan = { title: reader.title, people: reader.people };
 
   const generate = async (repairNote?: string) => {
@@ -183,9 +191,16 @@ export async function generateChapter({
       reader.level,
       previousGlossary,
       previous?.summary,
+      learning,
       repairNote,
     );
-    const json = await generateChapterJson(jsonPlan, chapterPlan, text, reader.level);
+    const json = await generateChapterJson(
+      jsonPlan,
+      chapterPlan,
+      text,
+      reader.level,
+      properNouns,
+    );
     const violations = collectViolations(
       reader.level,
       text,
@@ -193,6 +208,7 @@ export async function generateChapter({
       previousGlossaryLemmas,
       previousSentences,
       json.questions,
+      json.glossary,
     );
     return { text, json, violations };
   };
@@ -202,12 +218,13 @@ export async function generateChapter({
     logger.warn("[reader]", "chapter repair", attempt.violations.slice(0, 6).join("; "));
     // Сломаны только evidence — текст уже прошёл gate: repair только JSON
     // вопросов по тому же тексту (полная перегенерация губила хорошую прозу).
-    if (attempt.violations.every((violation) => /^evidence/i.test(violation))) {
+    if (attempt.violations.every((violation) => /^(evidence|glossary|глоссарий)/i.test(violation))) {
       const json = await generateChapterJson(
         jsonPlan,
         chapterPlan,
         attempt.text,
         reader.level,
+        properNouns,
         buildReaderJsonRepairNote(attempt.violations),
       );
       attempt = {
@@ -220,6 +237,7 @@ export async function generateChapter({
           previousGlossaryLemmas,
           previousSentences,
           json.questions,
+          json.glossary,
         ),
       };
     } else {

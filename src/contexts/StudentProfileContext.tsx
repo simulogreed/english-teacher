@@ -17,6 +17,7 @@ import type { OnboardingResult, OnboardingSetup } from "@/types/onboarding";
 import { generateRecommendations } from "@/lib/topicMatcher";
 import { TOPIC_TEMPLATES } from "@/lib/topicDescriptions";
 import { rebuildWeekCarousel } from "@/lib/utils";
+import { localDateKey } from "@/lib/dates";
 import { getProfileDb, upsertProfileDb } from "@/lib/db";
 import { logger } from "@/lib/logger";
 
@@ -34,6 +35,100 @@ function buildDefaultWeeklyActivity(): WeeklyDay[] {
     }
   }
   return wa;
+}
+
+/**
+ * Объединение активности за неделю из двух источников (БД и localStorage).
+ *
+ * Дни активности не вычитаются: активность не может «исчезнуть», потому что
+ * один из источников прочитан раньше другого. Для дня, присутствующего в
+ * обоих источниках, берётся запись с статусом "done" (активность есть) —
+ * приоритет у "done" над "missed"/"future".
+ *
+ * Порядок дней сохраняется (по дате), чтобы карусель оставалась корректной.
+ */
+function mergeWeeklyActivity(fromDb: WeeklyDay[], fromStorage: WeeklyDay[]): WeeklyDay[] {
+  const byDate = new Map<string, WeeklyDay>();
+
+  for (const day of fromDb) {
+    if (day.date) byDate.set(day.date, day);
+  }
+  for (const day of fromStorage) {
+    if (!day.date) continue;
+    const existing = byDate.get(day.date);
+    if (!existing) {
+      byDate.set(day.date, day);
+      continue;
+    }
+    const done = existing.status === "done" || day.status === "done";
+    byDate.set(day.date, { ...existing, status: done ? "done" : existing.status });
+  }
+
+  return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/**
+ * Профиль НОВОГО пользователя: без имени, без целей, без статистики.
+ *
+ * Демо-профиль (DEFAULT_PROFILE ниже) — витрина для скриншотов и пустого
+ * состояния профиля в разрабо��ке. Раньше он же подставлялся новому
+ * пользователю, у которого ещё нет ни профиля в БД, ни записи в
+ * localStorage, и затем СОХРАНЯЛСЯ в оба хранилища: «Alex Kim», 47 дней
+ * серии, 124 часа, 2847 слов. Это чужие данные, и они переживали онбординг.
+ */
+function createEmptyProfile(): StudentProfile {
+  return {
+    name: "",
+    initials: "",
+    sinceDate: "",
+    lessonsPerWeek: 3,
+    streakDays: 0,
+    streakRecord: 0,
+    onboardingCompleted: false,
+    cefr: {
+      current: "A1",
+      target: "A2",
+      progress: 0,
+      completedTopics: 0,
+      totalTopics: 0,
+    },
+    stats: {
+      totalHours: 0,
+      vocabularySize: 0,
+      accuracy: 0,
+      levelGrowth: "",
+      growthPeriod: "",
+    },
+    weeklyActivity: rebuildWeekCarousel([], "today"),
+    weeklyDone: 0,
+    weeklyTotal: 7,
+    goals: [],
+    recommendations: [],
+    grammarPath: [],
+  };
+}
+
+/**
+ * Сравнение профилей по содержимому.
+ *
+ * Нужно для одного случая: при загрузке из БД мы могли бы заменить профиль
+ * его же копией. Сравнение по ссылке не годится — migrateGrammarPath всегда
+ * возвращает новый объект, а сравнение по содержимому отсекает бесполезный
+ * setProfile → новое значение контекста → лишний рендер всех потребителей.
+ */
+function profilesEqual(a: StudentProfile, b: StudentProfile): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/**
+ * Профиль нового пользователя — пустой: без имени, целей и статистики.
+ * Такой профиль не записывается в хранилища: он появляется там после
+ * онбординга, когда у ученика есть имя, цели и уровень.
+ */
+function isEmptyProfile(profile: StudentProfile): boolean {
+  return (
+    profile.name.trim() === "" && profile.goals.length === 0 && profile.onboardingCompleted !== true
+  );
 }
 
 const DEFAULT_PROFILE: StudentProfile = {
@@ -223,7 +318,10 @@ function loadProfileFromStorage(key: string): StoredProfileLoad {
   try {
     const stored = localStorage.getItem(key);
     if (!stored) {
-      return { profile: DEFAULT_PROFILE, hasStored: false, corrupted: false };
+      // Ничего не сохранено — это новый пользователь. Профиль ПУСТОЙ, а не
+      // демо-профиль: подставлять витринные данные и сохранять их в БД
+      // нельзя (новый ученик видел бы «Alex Kim», 47 дней серии и 124 часа).
+      return { profile: createEmptyProfile(), hasStored: false, corrupted: false };
     }
     const parsed = JSON.parse(stored) as StudentProfile;
     if (parsed.onboardingCompleted === undefined && parsed.name !== DEFAULT_PROFILE.name) {
@@ -235,8 +333,41 @@ function loadProfileFromStorage(key: string): StoredProfileLoad {
     }
     return { profile: parsed, hasStored: true, corrupted: false };
   } catch {
-    return { profile: DEFAULT_PROFILE, hasStored: false, corrupted: true };
+    // Данные есть, но не читаются: профиль ПУСТОЙ, а не демо-профиль —
+    // и persist-гейт не даст пустому профилю затереть испорченные данные.
+    return { profile: createEmptyProfile(), hasStored: false, corrupted: true };
   }
+}
+
+/**
+ * Приводит счётчик серии в соответствие с реальностью на момент загрузки.
+ *
+ * Серия обнуляется в bumpStreak — при следующей активности. Но между
+ * активностями профиль хранит ПРОШЛОЕ значение: ученик не заходил 10 дней,
+ * а в шапке профиля всё ещё стояло «12 day streak». Показывать неверную
+ * метрику нельзя — она пересчитывается при каждой загрузке профиля.
+ *
+ * Правило то же, что и в bumpStreak: серия жива, только если последний
+ * активный день был вчера (или сегодня). Иначе текущая серия = 0, а
+ * личный рекорд сохраняется.
+ */
+function reconcileStreakOnLoad(profile: StudentProfile): StudentProfile {
+  const lastActive = profile.lastActiveDate;
+  if (lastActive === undefined) return profile;
+  if (profile.streakDays === 0) return profile;
+
+  const today = localDateKey();
+  if (lastActive >= today) return profile;
+
+  const dayMs = 24 * 60 * 60 * 1000;
+  const yesterday = new Date(`${today}T00:00:00Z`).getTime() - dayMs;
+  const lastActiveMs = new Date(`${lastActive}T00:00:00Z`).getTime();
+
+  // Активность была вчера — серия жива, ничего не меняем.
+  if (lastActiveMs === yesterday) return profile;
+
+  // Серия прервана пропуском: текущая серия обнуляется, рекорд сохраняется.
+  return { ...profile, streakDays: 0 };
 }
 
 function migrateGrammarPath(profile: StudentProfile): StudentProfile {
@@ -493,6 +624,54 @@ export function createProfileFromOnboarding(
   };
 }
 
+/**
+ * Сброс уровня перед повторным онбордингом.
+ *
+ * Сбрасывается ТОЛЬКО то, что определяется тестом уровня:
+ *  - cefr (текущий/целевой уровень, прогресс, счётчик тем);
+ *  - grammarPath (путь по грамматике — он строится из уровня);
+ *  - recommendations (они производные от grammarPath).
+ *
+ * Сохраняется всё, что тест не определяет и что накоплено за время работы:
+ *  - цели обучения (их ученик выбирает сам — они не зависят от уровня);
+ *  - имя, пол, уроков в неделю;
+ *  - streak, недельная активность, статистика (totalHours, accuracy);
+ *  - словарь и прогресс повторения — они в БД, профиль их не хранит.
+ *
+ * Раньше сброс был «всё или ничего»: `updateProfile({ onboardingCompleted: false })`
+ * оставлял grammarPath и cefr от прошлого теста, и после нового теста
+ * профиль смешивал старый и новый уровень.
+ */
+export function resetLevelForRetest(profile: StudentProfile): Partial<StudentProfile> {
+  // Путь по грамматике пересобирается от текущего уровня; пока уровень
+  // неизвестен (тест ещё не пройден) — пустой путь со всеми уровнями
+  // в состоянии "upcoming".
+  const grammarPath: GrammarLevel[] = GRAMMAR_PATH_TEMPLATES.map((tmpl) => ({
+    id: tmpl.id,
+    code: tmpl.code,
+    name: tmpl.name,
+    tagBg: tmpl.tagBg,
+    tagColor: tmpl.tagColor,
+    state: "upcoming",
+    done: 0,
+    total: tmpl.total,
+    topics: [],
+  }));
+
+  return {
+    onboardingCompleted: false,
+    cefr: {
+      current: profile.cefr.current,
+      target: profile.cefr.target,
+      progress: 0,
+      completedTopics: 0,
+      totalTopics: 0,
+    },
+    grammarPath,
+    recommendations: [],
+  };
+}
+
 function saveProfileToStorage(profile: StudentProfile, key: string): void {
   try {
     localStorage.setItem(key, JSON.stringify(profile));
@@ -525,6 +704,12 @@ interface StudentProfileContextValue {
   showProfile: () => void;
   hideProfile: () => void;
   updateProfile: (updates: Partial<StudentProfile>) => void;
+  /**
+   * Сбросить уровень перед повторным тестом: сбрасывается только то, что
+   * определяется тестом (cefr, grammarPath, recommendations). Цели, streak,
+   * статистика и словарь сохраняются.
+   */
+  resetLevel: () => void;
   /** Непусто, если сохранённый профиль повреждён и его данные не восстановлены. */
   loadError: string | null;
 }
@@ -533,7 +718,9 @@ const StudentProfileContext = createContext<StudentProfileContextValue | null>(n
 
 export function StudentProfileProvider({ children }: { children: ReactNode }) {
   const [boot] = useState(() => loadProfileFromStorage(getStorageKey()));
-  const [profile, setProfile] = useState<StudentProfile>(() => migrateGrammarPath(boot.profile));
+  const [profile, setProfile] = useState<StudentProfile>(() =>
+    reconcileStreakOnLoad(migrateGrammarPath(boot.profile)),
+  );
   const [isProfileVisible, setIsProfileVisible] = useState(false);
   // isLoaded = «загрузка из БД завершена» (успех или честный пустой результат):
   // persist-эффект не пишет ни в localStorage, ни в SQLite, пока она не готова.
@@ -552,17 +739,28 @@ export function StudentProfileProvider({ children }: { children: ReactNode }) {
 
         const local = loadProfileFromStorage(getStorageKey());
         if (dbProfile) {
-          const merged = migrateGrammarPath(dbProfile);
+          const merged = reconcileStreakOnLoad(migrateGrammarPath(dbProfile));
 
-          // Don't overwrite fresh weekly activity from localStorage —
-          // только если там были реальные данные (hasStored), а не демо-дефолт.
+          // Активность за неделю: объединяем источники, а не заменяем.
+          //
+          // Раньше массив из localStorage ПОЛНОСТЬЮ заменял массив из БД, и
+          // вместе с ним терялись дни активности, записанные в БД. Плюс
+          // weeklyDone брался из localStorage как есть, из-за чего он мог
+          // не совпадать с числом отмеченных дней в массиве (3 против 1).
+          //
+          // Теперь: дни активности — ОБЪЕДИНЕНИЕ обоих источников (активность
+          // не вычитается — её нельзя «потерять»), а weeklyDone всегда
+          // пересчитывается из объединённого массива.
           if (
             local.hasStored &&
             local.profile.weeklyActivity.length > 0 &&
             local.profile.weeklyActivity[0].date
           ) {
-            merged.weeklyActivity = local.profile.weeklyActivity;
-            merged.weeklyDone = local.profile.weeklyDone;
+            merged.weeklyActivity = mergeWeeklyActivity(
+              merged.weeklyActivity,
+              local.profile.weeklyActivity,
+            );
+            merged.weeklyDone = merged.weeklyActivity.filter((d) => d.status === "done").length;
             saveProfileToDb(merged);
           } else if (merged.weeklyActivity.length > 0 && !merged.weeklyActivity[0].date) {
             // Migrate old data (no date field) to carousel format
@@ -572,15 +770,24 @@ export function StudentProfileProvider({ children }: { children: ReactNode }) {
           setLoadError(null);
           setProfile(merged);
         } else if (local.corrupted) {
-          // Читаемых данных нет: демо-профиль остаётся только в памяти —
-          // persist-гейт не даст ему затереть чужие данные, а loadError
+          // Читаемых данных нет: профиль остаётся пустым в памяти —
+          // persist-гейт не даст ему затереть испорченные данные, а loadError
           // сообщает UI о сбое.
           setLoadError(PROFILE_LOAD_ERROR);
         } else {
-          // No DB profile yet — push current localStorage profile
-          const localProfile = migrateGrammarPath(local.profile);
-          setProfile(localProfile);
-          saveProfileToDb(localProfile);
+          // Профиля в БД нет. Если в localStorage есть настоящий профиль —
+          // переносим его в БД. Если нет (новый пользователь) — профиль
+          // пустой, и в БД он НЕ пишется: заглушка в базе создала бы
+          // профиль-запись, который пришлось бы отличать от настоящего.
+          const localProfile = reconcileStreakOnLoad(migrateGrammarPath(local.profile));
+          // setProfile только когда профиль РЕАЛЬНО отличается от текущего.
+          // Иначе пустой профиль нового пользователя (совпадающий с
+          // начальным состоянием) заменялся бы новым объектом → новое
+          // значение контекста → лишний рендер всех потребителей.
+          setProfile((prev) => (profilesEqual(prev, localProfile) ? prev : localProfile));
+          if (!isEmptyProfile(localProfile)) {
+            saveProfileToDb(localProfile);
+          }
         }
       } finally {
         if (!cancelled) setIsLoaded(true);
@@ -592,11 +799,18 @@ export function StudentProfileProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // Persist to localStorage and local SQLite — только после завершения
-  // загрузки из БД и только если текущий профиль — не нетронутый демо-дефолт
-  // после сбоя разбора localStorage (иначе он затёр бы реальные данные).
+  // загрузки из БД.
+  //
+  // Гейты записи:
+  //  1) loadError — данные в хранилище были, но не прочитались: запись
+  //     пустого профиля затерла бы то, что ещё можно восстановить;
+  //  2) профиль нового пользователя (пустой, без имени) — запись создала бы
+  //     в БД профиль-заглушку, который потом пришлось бы отличать от
+  //     настоящего. Он появится в БД после онбординга.
   useEffect(() => {
     if (!isLoaded) return;
-    if (loadError !== null && profile === DEFAULT_PROFILE) return;
+    if (loadError !== null) return;
+    if (isEmptyProfile(profile)) return;
     saveProfileToStorage(profile, getStorageKey());
     saveProfileToDb(profile);
   }, [profile, isLoaded, loadError]);
@@ -606,6 +820,10 @@ export function StudentProfileProvider({ children }: { children: ReactNode }) {
 
   const updateProfile = useCallback((updates: Partial<StudentProfile>) => {
     setProfile((prev) => ({ ...prev, ...updates }));
+  }, []);
+
+  const resetLevel = useCallback(() => {
+    setProfile((prev) => ({ ...prev, ...resetLevelForRetest(prev) }));
   }, []);
 
   // Мемоизация значения: профиль и флаги видимости меняются редко, но новый
@@ -618,9 +836,10 @@ export function StudentProfileProvider({ children }: { children: ReactNode }) {
       showProfile,
       hideProfile,
       updateProfile,
+      resetLevel,
       loadError,
     }),
-    [profile, isProfileVisible, showProfile, hideProfile, updateProfile, loadError],
+    [profile, isProfileVisible, showProfile, hideProfile, updateProfile, resetLevel, loadError],
   );
 
   return <StudentProfileContext.Provider value={value}>{children}</StudentProfileContext.Provider>;

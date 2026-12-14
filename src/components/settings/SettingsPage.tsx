@@ -16,6 +16,11 @@ import { logger } from "@/lib/logger";
 
 const LOG_SCOPE = "settings-models";
 
+/** Токены контекста → «64K» (для строки модели в настройках). */
+function formatContext(tokens: number): string {
+  return tokens >= 1024 ? `${Math.round(tokens / 1024)}K` : `${tokens}`;
+}
+
 function formatGiB(bytes: number): string {
   return `${(bytes / 1073741824).toFixed(1)} ГБ`;
 }
@@ -218,6 +223,9 @@ export function SettingsPage({ onClose }: SettingsPageProps) {
                         {m.installed
                           ? `Установлена · ${formatGiB(m.installedBytes || m.bytes)}`
                           : `Не установлена · ${formatGiB(m.bytes)}`}
+                        {typeof m.contextTokens === "number" && m.contextTokens > 0
+                          ? ` · контекст ${formatContext(m.contextTokens)}`
+                          : ""}
                       </div>
 
                       {isDownloading && (

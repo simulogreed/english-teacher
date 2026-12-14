@@ -61,11 +61,11 @@ describe("ReaderLibrary: AC-F7-2 готовая книга в списке", () 
       screen.getByRole("progressbar", { name: "Прогресс чтения: The Missing Letter" }),
     ).toHaveAttribute("aria-valuenow", "2");
 
-    await userEvent.click(screen.getByRole("button", { name: "Continue: The Missing Letter" }));
+    await userEvent.click(screen.getByRole("button", { name: "Продолжить: The Missing Letter" }));
     expect(onOpen).toHaveBeenCalledWith("r1");
   });
 
-  it("completed-книга: «Прочитано», «Read again» и success-акцент", async () => {
+  it("completed-книга: «Прочитано», «Перечитать» и success-акцент", async () => {
     fetchReaderLibraryDb.mockResolvedValue([item({ status: "completed", currentChapter: 8 })]);
     renderLibrary();
 
@@ -74,7 +74,7 @@ describe("ReaderLibrary: AC-F7-2 готовая книга в списке", () 
     );
     expect(screen.getByText("Прочитано")).toBeInTheDocument();
     expect(screen.queryByText(/Глава \d+ из \d+/)).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Read again: The Missing Letter" }));
+    await userEvent.click(screen.getByRole("button", { name: "Перечитать: The Missing Letter" }));
   });
 
   it("список приходит от запроса в порядке updatedAt desc (без своей сортировки)", async () => {
@@ -87,7 +87,7 @@ describe("ReaderLibrary: AC-F7-2 готовая книга в списке", () 
     await waitFor(() =>
       expect(screen.getByTestId("reader-library")).toHaveAttribute("data-state", "ready"),
     );
-    const rows = screen.getAllByRole("button", { name: /^Continue:/ });
+    const rows = screen.getAllByRole("button", { name: /^Продолжить:/ });
     expect(rows.map((row) => row.getAttribute("data-reader-trigger"))).toEqual(["r-new", "r-old"]);
   });
 });
@@ -130,7 +130,7 @@ describe("ReaderLibrary: AC-F7-3 состояния", () => {
       expect(screen.getByTestId("reader-library")).toHaveAttribute("data-state", "empty"),
     );
     expect(screen.getByText("Здесь пока нет книг")).toBeInTheDocument();
-    expect(screen.getByText(/Прочитай книгу уровня A2/)).toBeInTheDocument();
+    expect(screen.getByText(/Попросите тьютора в чате: «Прочитай книгу про…»/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Начать читать" }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
@@ -171,7 +171,7 @@ describe("ReaderLibrary: AC-F7-1 открытие, закрытие, фокус"
 
     await waitFor(() => {
       expect(screen.getByTestId("reader-library")).toHaveAttribute("data-state", "ready");
-      expect(screen.getByRole("button", { name: "Continue: Second" })).toHaveFocus();
+      expect(screen.getByRole("button", { name: "Продолжить: Second" })).toHaveFocus();
     });
     expect(onFocusApplied).toHaveBeenCalledTimes(1);
   });

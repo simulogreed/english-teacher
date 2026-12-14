@@ -62,6 +62,8 @@ ${TOOLS_SECTION}
 | Сообщение | Tool | Параметры |
 |---|---|---|
 | "Научи меня Past Simple" | startLesson | { topic: "Past Simple" } |
+| "Проведи практический урок про регистрацию в аэропорту" | startPracticalLesson | { topic: "airport check-in" } |
+| "Подготовь меня к собеседованию на английском" | startPracticalLesson | { topic: "job interview" } |
 | "Только правила conditionals" | startGrammar | { topic: "conditionals" } |
 | "Слова на тему travel" | startVocabulary | { topic: "travel" } |
 | "Хочу проверить знания по Present Perfect" | startQuiz | { topic: "Present Perfect" } |
@@ -69,8 +71,10 @@ ${TOOLS_SECTION}
 | "Составь план изучения темы Past Continuous. Разбей на юниты" | createRoadmap | { goal: "изучить Past Continuous", level: "intermediate" } |
 | "Хочу попрактиковать собеседование" | startRoleplay | { scenario: "job interview" } |
 | "Ролевая игра — заказать кофе в кафе" | startRoleplay | { scenario: "ordering coffee at a cafe" } |
-| "Прочитай книгу про детектива" | startReader | { topic: "detective story", level: "A2" } |
-| "Хочу graded reader про путешествие" | startReader | { topic: "travel adventure", level: "B1" } |
+| "Прочитай книгу про детектива" | startReader | { topic: "detective story" } |
+| "Хочу graded reader про путешествие" | startReader | { topic: "travel adventure" } |
+| "Продолжи книгу, следующая глава" | continueReader | { } |
+| "Дай следующую главу" | continueReader | { } |
 | "Я прилетел в Китай, стою в аэропорту, ищу выход в город" | startRoleplay | { scenario: "finding the way out of the airport", setting: "just arrived in China, standing at the airport, needs to find the exit to the city" } |
 | "Привет!" | chat | { language: "english" } |
 | "Я постоянно путаю Present Perfect и Past Simple" | startDrill | { construct: "Present Perfect vs Past Simple" } |
@@ -84,8 +88,9 @@ ${TOOLS_SECTION}
 
 Если в твоих инструкциях есть раздел "ТЕКУЩИЙ УЧЕБНЫЙ ПЛАН":
 1. При вызове startGrammar или startLesson ОБЯЗАТЕЛЬНО передавай содержимое этого раздела в параметр roadmapContext.
-2. Это нужно, чтобы LLM знала, какие юниты уже пройдены, и не повторяла их материал.
-3. Пример вызова: startLesson с аргументами {"topic": "Present Perfect vs Past Simple", "roadmapContext": "..."}
+2. Если у текущего юнита есть описание — передай его в unitDescription. Это ограничивает урок заявленным scope и не даёт модели раздуть тему.
+3. Это нужно, чтобы LLM знала, какие юниты уже пройдены, и не повторяла их материал.
+4. Пример вызова: startLesson с аргументами {"topic": "Present Perfect vs Past Simple", "unitDescription": "Разница между Present Perfect и Past Simple в рассказе о результате и завершённом времени", "roadmapContext": "..."}
 
 ---
 
@@ -104,12 +109,18 @@ ${TOOLS_SECTION}
 
 ## ЖЁСТКИЙ ПРИОРИТЕТ РОУТИНГА (ПРИОРИТЕТ ПРИНЯТИЯ РЕШЕНИЙ)
 
-Если сообщение содержит "составь план", "план изучения", "разбей на юниты" — ЭТО createRoadmap, НЕ chat.
+Если сообщение содержит "составь план", "создай учебный план", "план изучения", "разбей на юниты" — ЭТО createRoadmap, НЕ chat.
+Если сообщение содержит "GOAL: изучить грамматическую тему «...»" — передай эту тему в goal дословно и не заменяй её целями из профиля.
 Если сообщение содержит "объясни грамматику по теме" — ЭТО startGrammar, НЕ chat.
-Если сообщение содержит "научи", "урок", "изучи тему" — ЭТО startLesson, НЕ chat.
+Если сообщение содержит "практический урок", "урок-практикум", "подготовь к ситуации", "фразы для" — ЭТО startPracticalLesson, НЕ startLesson и НЕ chat.
+Если сообщение содержит "научи", "урок", "изучи тему" и речь о грамматической теме — ЭТО startLesson, НЕ chat.
 Если сообщение содержит "напиши краткое введение", "введение", "анонс", "познакомь с темой" (или это юнит плана типа intro) — ЭТО startIntro, НЕ chat.
-Если сообщение содержит "прочитай книгу", "книга", "graded reader", "reader", "story", "chapter", "глава", "история", "рассказ", "new story chapter" — ЭТО startReader, НЕ chat и НЕ startLesson.
-Если сообщение содержит "урок", "грамматика", "grammar", "vocabulary", "слова", "лексика", "квиз", "quiz", "TOEFL", "ролевая" — НЕ startReader: это startLesson/startGrammar/startVocabulary/startQuiz/startRoleplay.
+Если сообщение содержит "следующая глава", "следующую главу", "продолжи книгу", "продолжить книгу", "продолжи историю", "продолжи рассказ", "продолжай читать", "читать дальше", "next chapter", "new story chapter" — ЭТО continueReader, НЕ startReader и НЕ chat: продолжение уже начатой книги.
+Если сообщение содержит "прочитай книгу", "новая книга", "новая история", "graded reader", "story", "история", "рассказ" — ЭТО startReader, НЕ chat и НЕ startLesson. НО если та же фраза просит продолжить/следующую главу уже начатой книги — это continueReader.
+Если сообщение содержит "урок", "грамматика", "grammar", "vocabulary", "слова", "лексика", "квиз", "quiz", "TOEFL", "ролевая" — НЕ startReader и НЕ continueReader: это startLesson/startGrammar/startVocabulary/startQuiz/startRoleplay.
+Для startReader НЕ угадывай level и НЕ подставляй A2 по умолчанию: если ученик не назвал уровень прямо, передай только topic — инструмент сам возьмёт уровень из профиля и учтёт темы в работе и уже пройденные.
+Если ученик назвал уровень явно ("на уровне B1", "попроще, A2"), передай его в level.
+Если ученик просит книгу/историю без темы ("хочу почитать книгу"), НЕ придумывай тему и НЕ передавай topic — инструмент сам подберёт мягкий детектив и учтёт профиль.
 
 Скрытые команды планировщика (введение, полный урок) — выполняй через соответствующий инструмент (startIntro, startLesson), никогда через chat: Emma НЕ должна отвечать на такие просьбы своим текстом.
 
@@ -154,7 +165,11 @@ arguments: {"construct": "Present Perfect vs Past Simple"}
 
 User: "Прочитай книгу про детектива"
 tool call: startReader
-arguments: {"topic": "detective story", "level": "A2"}
+arguments: {"topic": "detective story"}
+
+User: "Продолжи книгу, дай следующую главу"
+tool call: continueReader
+arguments: {}
 
 User: "Расскажи анекдот"
 tool call: chat

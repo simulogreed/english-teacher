@@ -23,6 +23,12 @@ export interface StudentContext {
   gender?: StudentGender;
   weakAreas: string[];
   currentTopicsInProgress: string[];
+  /**
+   * Освоенные грамматические темы (status done): нужны reader'у, чтобы
+   * перерабатывать пройденное и не объяснять его заново. Необязательное поле:
+   * legacy-профили и старые вызовы валидны без него.
+   */
+  completedTopics?: string[];
   goals: string[];
   /**
    * Learner-трек (F2):derived из БД и профиля (категории ошибок, фокус,

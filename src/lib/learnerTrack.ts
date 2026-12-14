@@ -61,7 +61,13 @@ export function applyErrorTurn(
     if (successes < 2) return { focus: { ...focus, successes } };
     // Фокус снят: категория вернётся, только когда ошибок станет больше,
     // чем было на момент снятия.
-    const count = stats.find((s) => s.category === focus.category)?.count ?? 0;
+    //
+    // Поиск частоты — БЕЗ УЧЁТА РЕГИСТРА: категория приходит от модели как
+    // свободная строка и её написание меняется от вызова к вызову
+    // ("Present Perfect" / "present perfect"). Точное равенство давало count = 0,
+    // и снятый фокус возвращался при ЛЮБЫХ двух новых ошибках — гистерезис
+    // не работал.
+    const count = stats.find((s) => errKey(s.category) === errKey(focus.category))?.count ?? 0;
     return { focus: null, releasedFocus: { category: focus.category, count } };
   }
 
@@ -70,7 +76,14 @@ export function applyErrorTurn(
     const construct = stat.latestCorrect.trim();
     if (!construct) continue; // без материала конструкции фокус не собирается
     const released = current.releasedFocus ?? null;
-    if (released && released.category === stat.category && stat.count <= released.count) {
+    // Сравнение с releasedFocus — тоже без учёта регистра: иначе фокус
+    // возвращался сразу после снятия, просто из-за другого написания
+    // той же категории.
+    if (
+      released &&
+      errKey(released.category) === errKey(stat.category) &&
+      stat.count <= released.count
+    ) {
       continue; // снятый фокус: новых ошибок этой категории не было
     }
     return {

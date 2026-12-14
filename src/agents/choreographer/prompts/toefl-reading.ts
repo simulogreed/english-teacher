@@ -30,6 +30,11 @@ For this passage generate exactly 10 questions:
 - Question 9: Insert a Sentence — a sentence to insert, 4 position markers [A], [B], [C], [D] in the passage text (choose correct position). CRITICAL: You MUST insert [A], [B], [C], [D] directly into the paragraph strings at logical sentence breaks.
 - Question 10: Prose Summary — select 3 main ideas from 6 options (3 correct, 3 distractors)
 
+Format rules:
+- The "options" array holds ONLY the option text, without a leading letter or marker.
+  Correct: "Climate change reduces crop yields". Wrong: "A. Climate change reduces crop yields".
+- "correctIndex" is the 0-based index of the correct option (0, 1, 2 or 3).
+
 You MUST output ONLY valid JSON. No markdown, no code blocks, no text before or after.`;
 }
 

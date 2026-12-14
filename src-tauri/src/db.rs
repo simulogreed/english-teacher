@@ -13,13 +13,14 @@ pub struct RunResult {
 }
 
 fn open_db(app: &AppHandle) -> Result<Connection, String> {
-    let dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| format!("app_data_dir: {e}"))?;
-    std::fs::create_dir_all(&dir).map_err(|e| format!("create_dir: {e}"))?;
+    let dir = crate::paths::data_dir_ready(app)?;
+    // Каталог может оказаться недоступен для записи (sandbox/TCC, каталог
+    // другого пользователя). SQLite в режиме WAL не падает при открытии
+    // такого файла — ошибка всплывает позже, на первом INSERT, и выглядит
+    // как «сломалась база». Проверяем запись заранее и объясняем причину.
+    crate::paths::ensure_writable(&dir)?;
     let path = dir.join("english-teacher.db");
-    let conn = Connection::open(path).map_err(|e| format!("open db: {e}"))?;
+    let conn = Connection::open(&path).map_err(|e| format!("open db {}: {e}", path.display()))?;
     conn.execute_batch(
         "PRAGMA journal_mode=WAL;
          PRAGMA foreign_keys=ON;
@@ -27,6 +28,36 @@ fn open_db(app: &AppHandle) -> Result<Connection, String> {
     )
     .map_err(|e| format!("pragma: {e}"))?;
     Ok(conn)
+}
+
+/// Понятное сообщение об ошибке SQLite.
+///
+/// Раньше в текст ошибки попадал весь SQL-запрос целиком, и пользователь
+/// видел на экране «Failed query: insert into "profiles" … params: local,…» —
+/// это не помогало ни понять причину, ни что делать. Теперь наружу
+/// отдаётся короткая причина (например «нет доступа на запись»), а полный
+/// текст запроса остаётся в логе приложения.
+fn db_error(op: &str, sql: &str, err: &rusqlite::Error) -> String {
+    let raw = err.to_string();
+    let hint = if raw.contains("readonly") || raw.contains("read-only") {
+        " — нет доступа на запись (проверьте права на каталог данных приложения)"
+    } else if raw.contains("unable to open database file") {
+        " — каталог данных недоступен или повреждён"
+    } else if raw.contains("no such table") {
+        " — в базе нет такой таблицы (возможно, не применены миграции)"
+    } else if raw.contains("UNIQUE constraint") || raw.contains("constraint failed") {
+        " — нарушение ограничения целостности данных"
+    } else {
+        ""
+    };
+    // Первая строка rusqlite-ошибки: «Failed query: …» / «UNIQUE constraint…».
+    let head = raw.lines().next().unwrap_or(&raw).trim();
+    let head = head
+        .strip_prefix("Failed query: ")
+        .unwrap_or(head)
+        .trim();
+    eprintln!("[db] {op} failed: {raw} | sql={sql}");
+    format!("{op}: {head}{hint}")
 }
 
 fn with_conn<T>(
@@ -88,11 +119,11 @@ pub fn db_run(
     with_conn(&state, |conn| {
         let mut stmt = conn
             .prepare(&sql)
-            .map_err(|e| format!("prepare [{sql}]: {e}"))?;
+            .map_err(|e| db_error("prepare", &sql, &e))?;
         let bound: Vec<SqlValue> = params.iter().map(to_sql).collect();
         let affected = stmt
             .execute(rusqlite::params_from_iter(bound))
-            .map_err(|e| format!("execute [{sql}]: {e}"))?;
+            .map_err(|e| db_error("execute", &sql, &e))?;
         Ok(RunResult {
             rows_affected: affected as u64,
             last_insert_id: conn.last_insert_rowid(),
@@ -110,12 +141,12 @@ pub fn db_all(
     with_conn(&state, |conn| {
         let mut stmt = conn
             .prepare(&sql)
-            .map_err(|e| format!("prepare [{sql}]: {e}"))?;
+            .map_err(|e| db_error("prepare", &sql, &e))?;
         let bound: Vec<SqlValue> = params.iter().map(to_sql).collect();
         let col_count = stmt.column_count();
         let mut rows = stmt
             .query(rusqlite::params_from_iter(bound))
-            .map_err(|e| format!("query [{sql}]: {e}"))?;
+            .map_err(|e| db_error("query", &sql, &e))?;
         let mut out: Vec<Vec<Value>> = Vec::new();
         while let Some(row) = rows.next().map_err(|e| format!("row: {e}"))? {
             let mut vals = Vec::with_capacity(col_count);

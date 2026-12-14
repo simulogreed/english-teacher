@@ -87,7 +87,12 @@ function TopicCard({
           {badgeLabels[topic.status]}
         </span>
       </div>
-      <p className="text-[12px] text-[#6b6b67] leading-[1.5]">{topic.comment}</p>
+      {topic.description && (
+        <p className="text-[12px] text-[#6b6b67] leading-[1.5]">{topic.description}</p>
+      )}
+      {topic.comment && (
+        <p className="text-[11px] text-[#8a8a85] leading-[1.45] mt-1">{topic.comment}</p>
+      )}
       {topic.status !== "done" && onStudyTopic && (
         <button
           onClick={(e) => {

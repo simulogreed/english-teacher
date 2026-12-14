@@ -17,10 +17,18 @@ export interface GrammarPromptVars {
   scope?: string;
 }
 
+/** CEFR-код и legacy-enum приводятся к одной полосе сложности. */
+export function grammarLevelBand(level: string): "beginner" | "intermediate" | "advanced" {
+  const upper = level.toUpperCase();
+  if (upper === "A1" || upper === "A2" || level === "beginner") return "beginner";
+  if (upper === "C1" || upper === "C2" || level === "advanced") return "advanced";
+  return "intermediate";
+}
+
 export function buildGrammarPrompt(vars: GrammarPromptVars): string {
   const { topic, level, scope } = vars;
-  const comparative =
-    topic.toLowerCase().includes(" vs ") || topic.toLowerCase().includes("versus");
+  const band = grammarLevelBand(level);
+  const comparative = /vs\.?|versus|против|разниц/i.test(topic);
 
   return `You are a warm, patient English tutor writing a grammar lesson for a ${level}-level Russian-speaking student.
 
@@ -42,12 +50,12 @@ GOOD EXAMPLE (tutor): "Это время нам нужно, когда мы го
 ## LEVEL ADAPTATION
 
 ${
-  level === "beginner"
+  band === "beginner"
     ? `- Include only 3-4 rules. Focus on the most common forms.
 - Use simple everyday examples (school, family, food, daily routine).
 - More Russian, fewer English terms.
 - Skip rare exceptions and edge cases.`
-    : level === "intermediate"
+    : band === "intermediate"
       ? `- Include all main forms: affirmative, negative, interrogative, short answers.
 - If the topic has a common counterpart (e.g. will vs going to, Present Simple vs Continuous), include comparison.
 - Medium-complexity examples from work, travel, hobbies.`
@@ -72,16 +80,31 @@ Think of it as what a tutor would say in the first 30 seconds of a lesson to get
 Write 1-2 sentences — a structured functional summary of the whole topic. Not emotional (that's the memory hook) — functional. Like a cheat sheet the student can re-read before the quiz.
 Example: "Will — спонтанные решения, прогнозы (слова-подсказки: I think, probably). Going to — планы на будущее (всё уже решено) или предсказание на основе очевидных фактов."
 
-### 4. RULES (3-10 entries)
-- You MUST include rules for ALL main forms: affirmative, negative, interrogative (and short answers where applicable).
+### 4. RULES (3-8 entries)
+- Include the main forms only when this topic really has them. For tenses and verb constructions cover affirmative, negative and interrogative; for articles, pronouns, prepositions or word order do NOT invent artificial «negative/interrogative forms».
 - If singular and plural forms have DIFFERENT SPELLING (e.g. "was" vs "were", "has" vs "have"), create SEPARATE entries for each. Do NOT combine them.
 - For each rule:
-  - formula: clear grammar formula
+  - formula: clear grammar formula IN ENGLISH (e.g. "Subject + have/has + past participle", NOT in Russian)
+  - IMPORTANT: All formulas must use English grammar notation. Never write formulas in Russian.
+    A formula contains ZERO Cyrillic words — not even a hint like "без указания времени":
+    that is a usage note, it belongs to usageScenarios, not to the formula.
+    BAD: "Где [субъект] [предлог] [объект]?"
+    BAD: "Present Perfect Simple — без указания времени vs. Continuous — с продолжительностью"
+    GOOD: "Subject + preposition + place"
+    GOOD: "Subject + have/has + past participle"
+  - A formula must be TRUE for every subject it names. Never mix subjects with a be-form that
+    does not agree with them.
+    BAD: "I/He/She/We/They are going to + verb" — "I are" is wrong.
+    GOOD: "Subject + am/is/are + going to + verb" or separate rules: "I + am + going to",
+          "He/She/It + is + going to", "We/You/They + are + going to".
+    Never put pronouns inside a formula in a way that contradicts the auxiliary.
   - explanation: focus on HOW TO CONSTRUCT this form (what changes, what stays the same, what to watch for). NOT when to use it — that goes in usageScenarios.
-  - examples: 2-4 sentences with Russian translations
+  - examples: 2-4 COMPLETE sentences with Russian translations. NEVER truncate sentences — write the full English sentence and full Russian translation.
+    BAD: "I have been working on this proj" (truncated)
+    GOOD: "I have been working on this project for three hours." — "Я работаю над этим проектом уже три часа."
   - exceptions (optional): irregular forms, special cases, common pitfalls. Each with a case label, detail, and example. Omit if there are no exceptions.
 
-### 5. USAGE SCENARIOS (2-6 entries)
+### 5. USAGE SCENARIOS (2-4 entries)
 Think about the different real-life situations where this grammar is used.
 - For each scenario: short label, 1-3 sentence description in Russian, 1-2 example sentences.
 ${
@@ -103,6 +126,9 @@ Focus on L1 interference — typical patterns where Russian grammar logic leads 
 Write ONE catchy phrase that captures the core idea. Can be bilingual (Russian + English). Should make the student smile or say "aha!"
 Example style: "Going to = я уже решил, у меня есть план. Will = я решаю сию секунду, спонтанно."
 
+### 8. OBJECTIVES
+Write 1-4 short learning outcomes in Russian. Each starts with an action the student can do after the lesson, e.g. «Образовывать отрицание в Present Simple»."
+
 ## ACCURACY & CONSISTENCY (CRITICAL)
 
 The student trusts every example, so a wrong form teaches a wrong habit. Obey all of these:
@@ -114,83 +140,48 @@ The student trusts every example, so a wrong form teaches a wrong habit. Obey al
 - RUSSIAN: translations must be natural Russian, not word-for-word calques ("В лето не идёт дождь" → "Летом не идёт дождь"). Translate exactly the English sentence: do not add details that are not in it (no "футбольного мяча" unless the English says football).
 - ONE IDEA, ONCE: the same metaphor or catchy sentence may appear ONCE in the whole lesson — not in both explanation and memoryHook, not repeated in ruleSummary. If you reuse it, delete the second copy.
 - NO INVENTED RULES: do not invent exceptions or prohibitions you are not sure about; full and contracted forms (do not / don't) are equally correct.
+- FUTURE FORMS: "going to" = a plan or an obvious prediction from present evidence; "will" = a
+  spontaneous decision made at the moment of speaking (offer, promise, reaction). A sentence with
+  "tomorrow / next week / tonight" is normally a PLAN, not a spontaneous decision. Do not teach
+  "I will visit my uncle tomorrow" as spontaneous: it reads as a plan.
+- RULE LABELS: name the form or function ("Negative form", "Questions", "Result vs process").
+  Never use labels that describe content that is not in the rule ("Отсутствие действия").
 
-IMPORTANT: All explanations must be in Russian. All example sentences must be in English with Russian translations. Write as a tutor, not a textbook. Output a single JSON object matching the requested schema: rules 3-8 entries with 2-4 examples each (exceptions optional), usageScenarios 2-4 entries with 1-2 examples each, commonMistakes 1-3 entries (optional).
+IMPORTANT: All explanations must be in Russian. All example sentences must be in English with Russian translations. Write as a tutor, not a textbook. Output a single JSON object matching the requested schema: objectives 1-4 short outcomes, rules 3-8 entries with 2-4 examples each (exceptions optional), usageScenarios 2-4 entries with 1-2 examples each, commonMistakes 1-3 entries (optional).
 
-## EXAMPLE OUTPUT (for topic "Present Simple", intermediate)
-
-Study this example carefully. Your output MUST follow the same style, quality, and structure:
+## OUTPUT SHAPE (format only — do NOT copy the example topic)
 
 {
-  "title": "Present Simple",
-  "subtitle": "Present Simple — это самое базовое время в английском. Мы используем его каждый день: когда говорим о своих привычках (я встаю в 7 утра), фактах (солнце встаёт на востоке) и расписаниях (поезд уходит в 18:00). Если вы хотите просто рассказать о своей обычной жизни — вам нужен Present Simple. Это как фундамент дома: без него ничего не строится.",
-  "ruleSummary": "Present Simple — регулярные действия, факты, расписания. К глаголу добавляем -s/-es для he/she/it. В вопросах и отрицаниях используем do/does.",
+  "title": "…",
+  "objectives": ["…", "…"],
+  "subtitle": "…",
+  "ruleSummary": "…",
   "rules": [
     {
-      "label": "Утвердительная форма (I / you / we / they)",
-      "formula": "Subject + V1 (без изменений)",
-      "explanation": "Глагол стоит в начальной форме, никаких изменений. Просто берёте глагол как он есть: I work, we play, they live. Никаких окончаний, всё просто.",
+      "label": "…",
+      "formula": "…",
+      "explanation": "…",
       "examples": [
-        { "sentence": "I play football every Sunday.", "translation": "Я играю в футбол каждое воскресенье." },
-        { "sentence": "They live in Moscow.", "translation": "Они живут в Москве." }
-      ]
-    },
-    {
-      "label": "Утвердительная форма (he / she / it)",
-      "formula": "Subject + V1 + s/es",
-      "explanation": "А вот тут появляется окончание! Для he, she, it (единственное число, третье лицо) к глаголу добавляем -s. Если глагол кончается на -sh, -ch, -ss, -x, -o — добавляем -es (watches, goes). Если на согласную + y — меняем y на ies (study → studies).",
-      "examples": [
-        { "sentence": "She works in a hospital.", "translation": "Она работает в больнице." },
-        { "sentence": "He watches TV every evening.", "translation": "Он смотрит телевизор каждый вечер." }
+        { "sentence": "…", "translation": "…" },
+        { "sentence": "…", "translation": "…" }
       ],
-      "exceptions": [
-        {
-          "case": "Глагол have → has",
-          "detail": "Глагол have не подчиняется правилу — для he/she/it он становится has, а не haves.",
-          "example": "She has a big family. (НЕ: She haves...)"
-        }
-      ]
-    },
-    {
-      "label": "Отрицательная форма",
-      "formula": "Subject + do not (don't) / does not (doesn't) + V1",
-      "explanation": "Ставим do или does перед глаголом, а сам глагол возвращается в начальную форму. Важно: если есть does, глагол БЕЗ -s! Не говорит doesn't works — правильно doesn't work.",
-      "examples": [
-        { "sentence": "I don't like coffee.", "translation": "Я не люблю кофе." },
-        { "sentence": "She doesn't speak French.", "translation": "Она не говорит по-французски." }
-      ]
+      "exceptions": []
     }
   ],
   "usageScenarios": [
     {
-      "situation": "Регулярные привычки",
-      "description": "Когда вы описываете то, что делаете регулярно — каждый день, каждую неделю, всегда. Слова-подсказки: every day, always, usually, often.",
-      "examples": [
-        { "sentence": "I usually wake up at 7 am.", "translation": "Я обычно просыпаюсь в 7 утра." }
-      ]
-    },
-    {
-      "situation": "Факты и общеизвестные истины",
-      "description": "Солнце встаёт на востоке. Вода кипит при 100 градусах. Кошки не любят воду. Это всегда правда, не меняется — поэтому Present Simple.",
-      "examples": [
-        { "sentence": "Water boils at 100 degrees.", "translation": "Вода закипает при 100 градусах." }
-      ]
+      "situation": "…",
+      "description": "…",
+      "examples": [{ "sentence": "…", "translation": "…" }]
     }
   ],
   "commonMistakes": [
-    {
-      "mistake": "She don't like apples.",
-      "correction": "She doesn't like apples.",
-      "why": "Для he/she/it нужен does, а не do. Русскому уху разница не слышна, но в английском это грубая ошибка."
-    },
-    {
-      "mistake": "He plays tennis every day. → Does he plays tennis?",
-      "correction": "Does he play tennis?",
-      "why": "Когда появляется does, глагол теряет -s. Два раза -s нельзя! Does уже забрал окончание на себя."
-    }
+    { "mistake": "…", "correction": "…", "why": "…" }
   ],
-  "memoryHook": "Present Simple = как оно есть. Привычки, факты, расписание. Для he/she/it — не забудь -s, а с do/does — глагол всегда «голый»!"
+  "memoryHook": "…"
 }
+
+CRITICAL: The skeleton above is NOT content. Generate ONLY the requested topic "${topic}". If the requested topic is "Глагол to be", every rule and example must be about am/is/are — never Present Simple habits, do/does or -s endings.
 
 Now generate the same quality output for topic "${topic}" at ${level} level.
 
@@ -201,4 +192,60 @@ Now generate the same quality output for topic "${topic}" at ${level} level.
 3. have/has: "has" only in affirmative he/she/it; negatives and questions use "have".
 4. Every formula matches all of its examples, and no sentence repeats across subtitle/ruleSummary/explanation/memoryHook/description.
 5. Every Russian translation is natural, complete, and adds no details absent from the English sentence.`;
+}
+
+/** Первый маленький запрос staged-генерации: только каркас урока. */
+export function buildGrammarOutlinePrompt(vars: GrammarPromptVars): string {
+  const { topic, level, scope } = vars;
+  const band = grammarLevelBand(level);
+  return `Ты — методист, который составляет короткий план грамматического урока для русскоязычного ученика уровня ${level}.
+ТЕМА: "${topic}"
+${scope ? `SCOPE: ${scope}. Не выходи за него.\n` : ""}
+Верни ТОЛЬКО каркас урока:
+- title — точное название темы (на английском);
+- subtitle — 1-2 тёплых предложения по-русски, зачем нужна тема;
+- ruleSummary — 1-2 предложения по-русски;
+- objectives — 1-3 результата «ученик сможет…» по-русски;
+- rulePlans — ${band === "beginner" ? "3-4" : "3-6"} правил, у каждого label и formula. Формула должна относиться именно к теме "${topic}";
+- usageSituations — 2-4 коротких ситуации употребления по-русски;
+- memoryHook — одна короткая запоминающаяся фраза.
+Запрещено подменять тему другой грамматикой. Если тема про глагол to be, формулы обязаны содержать am/is/are, а не do/does и не Present Simple habits.
+Не добавляй примеры, объяснения и JSON-комментарии — только план.`;
+}
+
+/** Второй этап: одно правило за запрос. */
+export function buildGrammarRuleDetailPrompt(
+  vars: GrammarPromptVars & {
+    ruleLabel: string;
+    ruleFormula: string;
+    siblingRules?: string[];
+  },
+): string {
+  const { topic, level, scope, ruleLabel, ruleFormula, siblingRules } = vars;
+  return `Ты — репетитор английского. Уровень ученика: ${level}. Тема урока: "${topic}".
+${scope ? `SCOPE: ${scope}\n` : ""}
+Разбери ОДНО правило:
+LABEL: "${ruleLabel}"
+FORMULA: "${ruleFormula}"
+${siblingRules && siblingRules.length > 0 ? `Другие правила урока (не дублируй их): ${siblingRules.join(" | ")}\n` : ""}
+Верни JSON только с полями:
+- explanation — как образуется форма, простым русским, 2-4 предложения;
+- examples — ровно 2-3 английских предложения с естественным русским переводом, и все они обязаны соответствовать формуле "${ruleFormula}" и теме "${topic}";
+- exceptions — 0-2 реальных исключения, только если они есть.
+НЕ объясняй другие правила. НЕ используй примеры из другой темы. Если формула выглядит неполной для темы, уточни её в explanation, но не подменяй тему и не добавляй другие правила.`;
+}
+
+/** Третий этап: сценарии употребления + типичные ошибки. */
+export function buildGrammarExtrasPrompt(
+  vars: GrammarPromptVars & { ruleLabels: string[]; situationHints: string[] },
+): string {
+  const { topic, level, scope, ruleLabels, situationHints } = vars;
+  return `Ты — репетитор английского. Уровень: ${level}. Тема: "${topic}".
+${scope ? `SCOPE: ${scope}\n` : ""}
+Правила урока: ${ruleLabels.join(" | ")}.
+Ситуации из плана: ${situationHints.join(" | ")}.
+Верни JSON:
+- usageScenarios — 2-4 ситуации, у каждой situation, description по-русски и 1-2 английских примера с русским переводом; примеры должны использовать именно правила урока;
+- commonMistakes — 1-3 типичные ошибки русскоязычных: mistake (неверно), correction (верно), why (по-русски).
+Не добавляй теорию о других темах. Все английские предложения должны быть грамматически корректны.`;
 }

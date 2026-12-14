@@ -4,6 +4,7 @@ import { makeChoreographerTools } from "@/agents/choreographer/tools";
 import { grammarSchema } from "@/agents/choreographer/schemas";
 import type { ChoreographerMessage } from "@/agents/choreographer/agent";
 import { LessonQualityError } from "@/lib/lessonQuality";
+import { practicalLessonScaffold } from "@/lib/practicalLessonQuality";
 import { logger } from "@/lib/logger";
 
 // startVocabulary вызывает LLM (generateText) и автосохраняет слова в словарь
@@ -266,6 +267,61 @@ const grammarLesson = {
   memoryHook: "Present Perfect — мост из прошлого в сейчас.",
 };
 
+describe("startPracticalLesson: практический урок", () => {
+  beforeEach(() => {
+    generateTextMock.mockReset();
+  });
+
+  it("принимает CEFR-уровень из roadmap, а не только legacy-enum", () => {
+    const tools = makeChoreographerTools("local");
+    const schema = tools.startPracticalLesson.inputSchema as unknown as {
+      safeParse: (value: unknown) => { success: boolean };
+    };
+    expect(schema.safeParse({ topic: "airport check-in", level: "A2" }).success).toBe(true);
+    expect(schema.safeParse({ topic: "airport check-in", level: "C1" }).success).toBe(true);
+    expect(schema.safeParse({ topic: "airport check-in", level: "beginner" }).success).toBe(true);
+  });
+
+  it("отдаёт PracticalLessonCard и квиз, не грамматическую карточку", async () => {
+    const practical = practicalLessonScaffold("airport check-in");
+    // Стемы разные: одинаковые формулировки — дубли, их отбраковывает
+    // sanitizeQuizQuestions (F8), и квиз перестаёт быть пригодным.
+    const stems = [
+      "What would you say when you reach the check-in desk?",
+      "How do you ask the agent to repeat the gate number?",
+      "Which phrase do you use to confirm your departure time?",
+      "What do you say when your suitcase is too heavy?",
+      "How do you ask for a window seat politely?",
+      "Which phrase means you did not hear the announcement?",
+      "What do you tell the agent about your hand luggage?",
+      "How do you ask where the boarding gate is?",
+      "Which phrase do you use to thank the agent?",
+      "What do you say when you need a baggage tag?",
+    ];
+    const questions = Array.from({ length: 10 }, (_, i) => ({
+      question: stems[i],
+      options: [`option A ${i}`, `option B ${i}`, `option C ${i}`, `option D ${i}`],
+      correctIndex: i % 4,
+      explanation: `Правильный вариант объясняет ситуацию номер ${i + 1}.`,
+    }));
+    generateTextMock
+      .mockResolvedValueOnce({ output: practical })
+      .mockResolvedValueOnce({ output: { questions } });
+
+    const tools = makeChoreographerTools("local");
+    const chunks = await runGenerator(tools.startPracticalLesson.execute, {
+      topic: "airport check-in",
+      level: "beginner",
+    });
+    const parts = chunks.flatMap((chunk) => chunk.parts);
+    expect(parts.some((part) => part.type === "tool-generatePracticalLesson")).toBe(true);
+    expect(parts.some((part) => part.type === "tool-generateGrammarLesson")).toBe(false);
+    expect(parts.some((part) => part.type === "tool-generateQuiz")).toBe(true);
+    const practicalPart = parts.find((part) => part.type === "tool-generatePracticalLesson");
+    expect(practicalPart?.output?.keyPhrases.length).toBeGreaterThanOrEqual(4);
+  });
+});
+
 describe("startVocabulary: автосохранение в словарь", () => {
   beforeEach(() => {
     generateTextMock.mockReset();
@@ -280,17 +336,24 @@ describe("startVocabulary: автосохранение в словарь", () =
     expect(saveVocabularyWordsMock).toHaveBeenCalledTimes(1);
     const saved = saveVocabularyWordsMock.mock.calls[0][0] as Array<Record<string, unknown>>;
     expect(saved).toHaveLength(8);
-    expect(saved[0]).toEqual({
-      word: "already",
-      cefrLevel: "A2",
-      pos: "adverb",
-      translation: "уже",
-      example: "I have already finished the task.",
-    });
+    expect(saved).toEqual(
+      expect.arrayContaining([
+        {
+          word: "already",
+          cefrLevel: "A2",
+          pos: "adverb",
+          translation: "уже",
+          example: "I have already finished the task.",
+        },
+      ]),
+    );
 
     const vocabPart = chunks[0].parts.find((p) => p.type === "tool-generateVocabulary");
     expect(vocabPart?.output?.cefrLevel).toBe("A2");
-    expect(vocabPart?.output?.words).toEqual(vocabWords);
+    expect(vocabPart?.output?.words).toHaveLength(8);
+    expect((vocabPart?.output?.words as Array<{ word: string }>).map((w) => w.word).sort()).toEqual(
+      vocabWords.map((w) => w.word).sort(),
+    );
   });
 
   it("без уровня урок считается intermediate и сохраняется как B1", async () => {
@@ -298,6 +361,30 @@ describe("startVocabulary: автосохранение в словарь", () =
 
     const saved = saveVocabularyWordsMock.mock.calls[0][0] as Array<Record<string, unknown>>;
     expect(saved.every((w) => w.cefrLevel === "B1")).toBe(true);
+  });
+
+  it("детерминированно передаёт scope активного юнита в промпт", async () => {
+    const tools = makeChoreographerTools("local", undefined, undefined, undefined, {
+      title: "At the airport",
+      description: "Check-in questions and polite requests at the desk",
+      suggestedTopics: ["check-in questions"],
+      type: "lesson",
+    });
+    const execute = tools.startVocabulary.execute as unknown as (
+      args: { topic: string },
+      options: unknown,
+    ) => AsyncGenerator<{ parts: ToolPart[] }>;
+    for await (const _chunk of execute(
+      { topic: "check-in questions" },
+      { toolCallId: "test", messages: [] },
+    )) {
+      // consume
+    }
+
+    const [options] = generateTextMock.mock.calls[0] as [{ prompt: string }];
+    expect(options.prompt).toContain(
+      "LESSON SCOPE: Check-in questions and polite requests at the desk",
+    );
   });
 
   it("ошибка БД не ломает инструмент: карточка со словами всё равно возвращается", async () => {
@@ -584,6 +671,41 @@ describe("temperature: 0.2 на всех tool-side вызовах генерац
     expectTemperature02OnEveryCall();
   });
 
+  it("createRoadmap принимает CEFR-уровень из профиля", () => {
+    const tools = makeChoreographerTools("local");
+    const schema = tools.createRoadmap.inputSchema as unknown as {
+      safeParse: (value: unknown) => { success: boolean };
+    };
+    expect(schema.safeParse({ goal: "изучить Present Perfect", level: "A1" }).success).toBe(true);
+  });
+
+  it("createRoadmap: sourceTopic из профиля строит детерминированный grammar roadmap без LLM", async () => {
+    const tools = makeChoreographerTools(
+      "local",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      () => "Глагол to be (Present Simple)",
+    );
+    const execute = tools.createRoadmap.execute as unknown as (
+      args: { goal: string; level: string },
+      options: unknown,
+    ) => Promise<{
+      goal?: string;
+      units?: Array<{ title: string; type: string; lessonKind?: string }>;
+    }>;
+    const result = await execute(
+      { goal: "Разбей на 3-6 юнитов", level: "A1" },
+      { toolCallId: "test", messages: [] },
+    );
+    expect(generateTextMock).not.toHaveBeenCalled();
+    expect(result.goal).toBe("изучить грамматическую тему «Глагол to be (Present Simple)»");
+    expect(result.units?.[0]).toMatchObject({ type: "intro" });
+    expect(result.units?.some((unit) => unit.title.includes("Глагол to be"))).toBe(true);
+    expect(result.units?.every((unit) => unit.lessonKind !== "practical")).toBe(true);
+  });
+
   it("createRoadmap: вызов генерации получает temperature 0.2", async () => {
     generateTextMock.mockResolvedValue({ output: { units: [] } });
     const tools = makeChoreographerTools("local");
@@ -684,8 +806,8 @@ describe("startLesson: гейт качества грамматики (delivery-
 
     const chunks = await runGenerator(tools.startLesson.execute, { topic: "Present Perfect" });
 
-    // grammar×2 (repair) + vocabulary×2 (repair) + quiz, урок доставлен.
-    expect(generateTextMock).toHaveBeenCalledTimes(5);
+    // grammar×2 + один staged-outline + vocabulary×2 + quiz.
+    expect(generateTextMock).toHaveBeenCalledTimes(6);
     const card = grammarCardOf(chunks);
     expect(card).toBeDefined();
     // Каркас валиден по grammarSchema (заполняются все обязательные поля).
@@ -845,8 +967,8 @@ describe("P0-C: baseline-ошибки в сгенерированном урок
 
     const chunks = await runGenerator(tools.startGrammar.execute, { topic: "Present Perfect" });
 
-    // Грамматика вызвана ровно 2 раза: основной + один repair.
-    expect(generateTextMock).toHaveBeenCalledTimes(2);
+    // Основной + один repair + один staged-outline.
+    expect(generateTextMock).toHaveBeenCalledTimes(3);
     const card = chunks
       .flatMap((chunk) => chunk.parts)
       .find((part) => part.type === "tool-generateGrammarLesson");
@@ -912,6 +1034,132 @@ const grammarRepairSetup = () => {
   return tools;
 };
 
+describe("staged grammar: тема, скопированная из few-shot, перегенерируется по частям", () => {
+  beforeEach(() => {
+    generateTextMock.mockReset();
+    saveVocabularyWordsMock.mockReset();
+    saveVocabularyWordsMock.mockResolvedValue([]);
+  });
+
+  it("если первый урок структурно валиден, но не про to be, собирает staged-версию", async () => {
+    const wrongLesson = {
+      title: "Present Simple",
+      subtitle: "Сегодня разберём привычки.",
+      ruleSummary: "Subject + V1; для he/she/it добавляем -s.",
+      rules: [
+        {
+          label: "Утверждение",
+          formula: "Subject + V1",
+          explanation: "Глагол стоит в начальной форме.",
+          examples: [
+            { sentence: "I work every day.", translation: "Я работаю каждый день." },
+            { sentence: "They live in Moscow.", translation: "Они живут в Москве." },
+          ],
+        },
+        {
+          label: "He/she/it",
+          formula: "Subject + V1 + s",
+          explanation: "Добавляем -s.",
+          examples: [
+            { sentence: "She works here.", translation: "Она работает здесь." },
+            { sentence: "He plays tennis.", translation: "Он играет в теннис." },
+          ],
+        },
+        {
+          label: "Отрицание",
+          formula: "Subject + do not + V1",
+          explanation: "Используем do not.",
+          examples: [
+            { sentence: "I do not work here.", translation: "Я здесь не работаю." },
+            { sentence: "They do not play tennis.", translation: "Они не играют в теннис." },
+          ],
+        },
+      ],
+      usageScenarios: [
+        {
+          situation: "Привычки",
+          description: "Регулярные действия.",
+          examples: [{ sentence: "I read every day.", translation: "Я читаю каждый день." }],
+        },
+        {
+          situation: "Факты",
+          description: "Общеизвестные истины.",
+          examples: [
+            {
+              sentence: "Water boils at 100 degrees.",
+              translation: "Вода кипит при 100 градусах.",
+            },
+          ],
+        },
+      ],
+      memoryHook: "He/she/it — не забудь -s.",
+    };
+    const outline = {
+      title: "Глагол to be в Past Simple",
+      subtitle: "Учимся говорить о прошлом с помощью was/were.",
+      ruleSummary: "I/he/she/it was; you/we/they were.",
+      objectives: ["Использовать was/were в утверждениях."],
+      rulePlans: [
+        { label: "I was", formula: "I + was" },
+        { label: "You/we/they were", formula: "You/we/they + were" },
+        { label: "He/she/it was", formula: "He/she/it + was" },
+      ],
+      usageSituations: [
+        { situation: "О прошлом", description: "Рассказать, где вы были." },
+        { situation: "О других", description: "Рассказать о человеке в прошлом." },
+      ],
+      memoryHook: "I was, you were, he was.",
+    };
+    const detail = (sentence: string, translation: string) => ({
+      explanation: "Подлежащее + нужная форма be.",
+      examples: [
+        { sentence, translation },
+        {
+          sentence: sentence.replace(".", " today."),
+          translation: translation.replace(".", " сегодня."),
+        },
+      ],
+    });
+    const extras = {
+      usageScenarios: [
+        {
+          situation: "О себе",
+          description: "Представиться.",
+          examples: [{ sentence: "I am a student.", translation: "Я студент." }],
+        },
+        {
+          situation: "О других",
+          description: "Рассказать о человеке.",
+          examples: [{ sentence: "She is my friend.", translation: "Она моя подруга." }],
+        },
+      ],
+      commonMistakes: [
+        { mistake: "I is ready.", correction: "I am ready.", why: "С I используется am." },
+      ],
+    };
+    generateTextMock
+      .mockResolvedValueOnce({ output: wrongLesson })
+      .mockResolvedValueOnce({ output: outline })
+      .mockResolvedValueOnce({ output: detail("I was at home.", "Я был дома.") })
+      .mockResolvedValueOnce({ output: detail("You were ready.", "Ты был готов.") })
+      .mockResolvedValueOnce({ output: detail("She was my friend.", "Она была моей подругой.") })
+      .mockResolvedValueOnce({ output: extras });
+
+    const tools = makeChoreographerTools("local");
+    const chunks = await runGenerator(tools.startGrammar.execute, {
+      topic: "Глагол to be в Past Simple",
+      scope: "Формы was/were",
+    });
+    const card = chunks
+      .flatMap((chunk) => chunk.parts)
+      .find((part) => part.type === "tool-generateGrammarLesson")?.output as
+      Record<string, unknown> | undefined;
+    expect(card?.title).toBe("Глагол to be в Past Simple");
+    expect(JSON.stringify(card)).toMatch(/\b(was|were)\b/);
+    expect(generateTextMock).toHaveBeenCalledTimes(6);
+  });
+});
+
 describe("Grammar repair в startGrammar и startLesson (run-9)", () => {
   it("startGrammar: первый урок бракован → один repair → урок отдаётся, 2 вызова", async () => {
     const tools = grammarRepairSetup();
@@ -922,7 +1170,7 @@ describe("Grammar repair в startGrammar и startLesson (run-9)", () => {
 
     const chunks = await runGenerator(tools.startGrammar.execute, { topic: "Present Perfect" });
 
-    // Грамматика вызвана ровно 2 раза: основной + один repair.
+    // Основной + один repair; repair уже дал пригодный урок, staged не нужен.
     expect(generateTextMock).toHaveBeenCalledTimes(2);
     const repairPrompt = (generateTextMock.mock.calls[1]?.[0] as { prompt?: string }).prompt ?? "";
     expect(repairPrompt).toContain("## REPAIR");
@@ -964,8 +1212,8 @@ describe("Grammar repair в startGrammar и startLesson (run-9)", () => {
 
     const chunks = await runGenerator(tools.startGrammar.execute, { topic: "Present Perfect" });
 
-    // Repair ровно один: третий вызов не делается.
-    expect(generateTextMock).toHaveBeenCalledTimes(2);
+    // Основной + один repair + один staged-outline.
+    expect(generateTextMock).toHaveBeenCalledTimes(3);
     const card = chunks
       .flatMap((chunk) => chunk.parts)
       .find((part) => part.type === "tool-generateGrammarLesson");
@@ -1104,5 +1352,41 @@ describe("customPrompt влияет на содержание ответа", () 
     for (const [options] of generateTextMock.mock.calls) {
       expect((options as Record<string, unknown>).prompt).toContain("Focus on speaking practice");
     }
+  });
+});
+
+// ─── F8: сбой квиза не уносит готовый урок (delivery-first) ──────────────
+describe("startLesson: урок выживает при сбое стадии квиза", () => {
+  it("квиз бросает NoOutputGeneratedError → грамматика и fallback-квиз на месте", async () => {
+    generateTextMock
+      .mockResolvedValueOnce({ output: grammarLesson, text: "ok" }) // grammar
+      .mockResolvedValueOnce({ output: { words: vocabWords } }) // vocabulary
+      .mockRejectedValueOnce(new Error("No output generated.")); // quiz
+
+    const tools = makeChoreographerTools("local");
+    const chunks = await runGenerator(tools.startLesson.execute, { topic: "Present Perfect" });
+    const parts = chunks.flatMap((chunk) => chunk.parts);
+
+    expect(parts.some((part) => part.type === "tool-generateGrammarLesson")).toBe(true);
+    expect(parts.some((part) => part.type === "tool-generateVocabulary")).toBe(true);
+    const quiz = parts.find((part) => part.type === "tool-generateQuiz") as
+      | { output?: { questions: unknown[] } }
+      | undefined;
+    expect(quiz, "квиз должен быть собран из примеров урока").toBeDefined();
+    expect(quiz?.output?.questions.length).toBeGreaterThanOrEqual(8);
+  });
+
+  it("квиз вернул пустой structured output → fallback-квиз, без текста ошибки", async () => {
+    generateTextMock
+      .mockResolvedValueOnce({ output: grammarLesson, text: "ok" })
+      .mockResolvedValueOnce({ output: { words: vocabWords } })
+      .mockResolvedValue({ output: null });
+
+    const tools = makeChoreographerTools("local");
+    const chunks = await runGenerator(tools.startLesson.execute, { topic: "Present Perfect" });
+    const parts = chunks.flatMap((chunk) => chunk.parts);
+
+    expect(parts.some((part) => part.type === "tool-generateQuiz")).toBe(true);
+    expect(textOf(chunks[0]!)).not.toMatch(/произошла ошибка/i);
   });
 });

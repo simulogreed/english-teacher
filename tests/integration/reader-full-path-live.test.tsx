@@ -16,17 +16,17 @@ import { DatabaseSync } from "node:sqlite";
 // (gap-fill / matching / discussion) на реальной llama-модели. Прочитанные
 // главы сеются прямо in-memory БД (readers + reader_chapters, фикстурная
 // проза), current_chapter = chapter_count: ReaderView сразу открывается на
-// последней главе, где footер уже предлагает «Start after-reading».
+// последней главе, где footер уже предлагает «Задания по книге».
 //
 // Шаги пути: чат не нужен — книги открываются из Library (Sidebar →
 // «Библиотека» → Continue), это пользовательские клики без перезагрузок:
-//   1) Skip на вопросах: эталон показан, оценки «правильно/сверьтесь» нет.
-//   2) «Send answers» на главе 3: эталон (Эталон:) и evidence видны.
-//   3) «Start after-reading»: три группы генерируются живой LLM.
+//   1) Пропустить на вопросах: эталон показан, оценки «правильно/сверьтесь» нет.
+//   2) «Проверить ответы» на главе 3: эталон (Эталон:) и evidence видны.
+//   3) «Задания по книге»: три группы генерируются живой LLM.
 //   4) Reveal каждой группы (aria-expanded=true, answer key виден) →
 //      скрыть → показать снова; «Завершить книгу» активна только после
 //      reveal всех групп.
-//   5) «Завершить книгу» → «Reader complete», в БД status='completed',
+//   5) «Завершить книгу» → «Книга прочитана», в БД status='completed',
 //      в библиотеке «Прочитано».
 //   6) Никаких role="alert"; logger.error по reader-подсистеме пуст.
 //
@@ -313,7 +313,7 @@ async function openReaderViaLibrary(
     { timeout: 15_000 },
   );
   await user.click(
-    await waitFor(() => screen.getByRole("button", { name: `Continue: ${title}` }), {
+    await waitFor(() => screen.getByRole("button", { name: `Продолжить: ${title}` }), {
       timeout: 15_000,
     }),
   );
@@ -383,7 +383,7 @@ describe.runIf(LIVE && HAS_LLM)("E2E reader: полный путь AC-F8-6 бе�
     );
   });
 
-  it("Skip → Send answers → after-reading (живая генерация) → reveal трёх групп → завершение → «Прочитано»", async () => {
+  it("Пропустить → Проверить ответы → after-reading (живая генерация) → reveal трёх групп → завершение → «Прочитано»", async () => {
     const errorSpy = vi.spyOn(logger, "error");
     const user = userEvent.setup();
 
@@ -396,13 +396,13 @@ describe.runIf(LIVE && HAS_LLM)("E2E reader: полный путь AC-F8-6 бе�
     ]);
     seedReader("e2e-main-book", "The Detective Cat", 3, 3, QUESTIONS);
 
-    // ── 1. Skip: эталон показан, оценки «правильно/сверьтесь» нет. ──
+    // ── 1. Пропустить: эталон показан, оценки «правильно/сверьтесь» нет. ──
     await bootApp();
     await openReaderViaLibrary(user, "The Quiet Cat");
     await waitFor(() => expect(screen.getByText(/^Глава 1 из 1$/)).toBeTruthy(), {
       timeout: 30_000,
     });
-    await user.click(screen.getByRole("button", { name: "Skip" }));
+    await user.click(screen.getByRole("button", { name: "Пропустить" }));
     await waitFor(() => expect(screen.getAllByText(/^Эталон:/)).toHaveLength(1));
     expect(screen.queryByText("Похоже на правильный ответ.")).toBeNull();
     expect(screen.queryByText("Сверьтесь с эталоном.")).toBeNull();
@@ -413,14 +413,14 @@ describe.runIf(LIVE && HAS_LLM)("E2E reader: полный путь AC-F8-6 бе�
     await user.click(screen.getByRole("button", { name: "Назад" }));
     await waitFor(() => expect(screen.queryByTestId("reader-view")).toBeNull());
 
-    // ── 2. Send answers: эталон + evidence для каждого вопроса. ──
+    // ── 2. Проверить ответы: эталон + evidence для каждого вопроса. ──
     await openReaderViaLibrary(user, "The Detective Cat");
     await waitFor(() => expect(screen.getByText(/^Глава 3 из 3$/)).toBeTruthy(), {
       timeout: 30_000,
     });
-    // atEnd: «Next chapter» нет, вместо него after-reading CTA.
-    expect(screen.queryByRole("button", { name: "Next chapter" })).toBeNull();
-    const startAfter = screen.getByRole("button", { name: "Start after-reading" });
+    // atEnd: «Следующая глава» нет, вместо него after-reading CTA.
+    expect(screen.queryByRole("button", { name: "Следующая глава" })).toBeNull();
+    const startAfter = screen.getByRole("button", { name: "Задания по книге" });
     expect(startAfter).toBeEnabled();
 
     const textareas = await waitFor(
@@ -436,21 +436,21 @@ describe.runIf(LIVE && HAS_LLM)("E2E reader: полный путь AC-F8-6 бе�
       { timeout: 15_000 },
     );
     await user.type(textareas[0], "The letter");
-    await user.click(await waitFor(() => screen.getByRole("button", { name: "Send answers" })));
+    await user.click(await waitFor(() => screen.getByRole("button", { name: "Проверить ответы" })));
     await waitFor(() => expect(screen.getAllByText(/^Эталон:/)).toHaveLength(2));
     await waitFor(
       () => {
         const evidences = Array.from(document.querySelectorAll("p")).filter((p) =>
-          /^Evidence:/.test(p.textContent ?? ""),
+          /^Подтверждение в тексте:/.test(p.textContent ?? ""),
         );
         expect(evidences.length).toBeGreaterThan(0);
       },
       { timeout: 15_000 },
     );
 
-    // ── 3. Start after-reading: живая генерация трёх групп. ──
+    // ── 3. Задания по книге: живая генерация трёх групп. ──
     await user.click(startAfter);
-    await waitFor(() => expect(screen.getByText("After-reading")).toBeTruthy(), {
+    await waitFor(() => expect(screen.getByText("Задания по книге")).toBeTruthy(), {
       timeout: 15_000,
     });
     for (const group of ["Заполните пропуски", "Соответствия", "Обсуждение"]) {
@@ -501,9 +501,9 @@ describe.runIf(LIVE && HAS_LLM)("E2E reader: полный путь AC-F8-6 бе�
       return button;
     });
 
-    // ── 5. Завершение: блок «Reader complete», БД completed, «Прочитано». ──
+    // ── 5. Завершение: блок «Книга прочитана», БД completed, «Прочитано». ──
     await user.click(complete);
-    await waitFor(() => expect(screen.getByText("Reader complete")).toBeTruthy(), {
+    await waitFor(() => expect(screen.getByText("Книга прочитана")).toBeTruthy(), {
       timeout: 30_000,
     });
     await waitFor(
@@ -514,25 +514,25 @@ describe.runIf(LIVE && HAS_LLM)("E2E reader: полный путь AC-F8-6 бе�
       { timeout: 15_000 },
     );
 
-    // «Back to chat» есть и в completed-блоке, и в footере главы — берём
+    // «Назад в чат» есть и в completed-блоке, и в footере главы — берём
     // кнопку из completed-блока.
-    const completedBlock = screen.getByText("Reader complete").closest("div[role='status']");
+    const completedBlock = screen.getByText("Книга прочитана").closest("div[role='status']");
     const backFromComplete = Array.from(
       completedBlock?.querySelectorAll<HTMLButtonElement>("button") ?? [],
-    ).find((button) => button.textContent === "Back to chat");
-    expect(backFromComplete, "в completed-блоке нет Back to chat").toBeTruthy();
+    ).find((button) => button.textContent === "Назад в чат");
+    expect(backFromComplete, "в completed-блоке нет Назад в чат").toBeTruthy();
     await user.click(backFromComplete!);
     await waitFor(() => expect(screen.queryByTestId("reader-view")).toBeNull());
 
-    // Библиотека: «Прочитано» + Read again для завершённой книги.
+    // Библиотека: «Прочитано» + Перечитать для завершённой книги.
     await user.click(screen.getByRole("button", { name: "Библиотека" }));
     await waitFor(() => expect(screen.getByTestId("reader-library")).toBeTruthy());
-    const mainRow = screen.getByRole("button", { name: "Read again: The Detective Cat" });
+    const mainRow = screen.getByRole("button", { name: "Перечитать: The Detective Cat" });
     expect(mainRow).toBeTruthy();
     const textNear = mainRow.closest("div")?.parentElement?.textContent ?? "";
     expect(textNear).toContain("Прочитано");
     // Пропущенная книга осталась активной с прогрессом «Глава 1 из 1».
-    expect(screen.getByRole("button", { name: "Continue: The Quiet Cat" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Продолжить: The Quiet Cat" })).toBeTruthy();
 
     // ── 6. Ни одного alert, logger.error по reader пуст. ──
     expect(screen.queryByRole("alert"), "в интерфейсе остался блок ошибки").toBeNull();

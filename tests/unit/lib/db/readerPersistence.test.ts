@@ -188,6 +188,33 @@ describe("AC-F2-1: книга читается обратно без потер�
     });
   });
 
+  it("learningFocus книги переживает запись/чтение через JSON-план", async () => {
+    await runMigrations();
+    const learningFocus = {
+      currentTopics: ["Present Perfect"],
+      masteredTopics: ["Past Simple"],
+      weakAreas: ["Present Perfect"],
+      goals: ["travel"],
+      activeTargets: ["Present Perfect"],
+      omittedCurrentTopics: 0,
+      omittedMasteredTopics: 0,
+      hasProfile: true,
+    };
+    const readerId = await createReaderDb(
+      readerInput({ plan: { ...PLAN, learningFocus } }),
+    );
+    const loaded = await fetchReaderDb(readerId);
+    expect(loaded!.reader.plan.learningFocus).toEqual(learningFocus);
+  });
+
+  it("битый уровень в БД не роняет чтение: fallback A2", async () => {
+    await runMigrations();
+    const readerId = await createReaderDb(readerInput({ level: "B2" }));
+    db.prepare("UPDATE readers SET level = ? WHERE id = ?").run("D7", readerId);
+    const loaded = await fetchReaderDb(readerId);
+    expect(loaded!.reader.level).toBe("A2");
+  });
+
   it("битый/пустой JSON в people, plan, glossary, questions не роняет чтение", async () => {
     await runMigrations();
     const readerId = await createReaderDb(readerInput());
@@ -317,8 +344,27 @@ describe("AC-F2-6: библиотека — проекция без текста
       chapterCount: 8,
       status: "active",
       updatedAt: "2026-02-01T00:00:00.000Z",
+      chatId: null,
     });
     expect(library[0]).not.toHaveProperty("text");
+  });
+
+  it("chatId книги попадает в проекцию библиотеки (continueReader продолжает «свою»)", async () => {
+    await runMigrations();
+    await ensureLocalProfile();
+    const chat: Chat = {
+      id: "chat-1",
+      title: "Detective story",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      projectId: null,
+      messages: [],
+    };
+    await createChatDb(chat);
+    const readerId = await createReaderDb(readerInput({ chatId: "chat-1" }));
+
+    const library = await fetchReaderLibraryDb();
+    expect(library.find((item) => item.id === readerId)?.chatId).toBe("chat-1");
   });
 });
 

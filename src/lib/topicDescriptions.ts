@@ -126,7 +126,7 @@ export const TOPIC_TEMPLATES: Record<string, TopicTemplate[]> = {
         "at (время), on (день), in (месяц, год, период); устойчивые выражения at night, in the morning, on Monday",
     },
     {
-      name: "Счисляемые и несчисляемые существительные",
+      name: "Исчисляемые и неисчисляемые существительные",
       description:
         "Разграничение; употребление a/an только с исчисляемыми; some/any/much/many/a lot of",
     },
@@ -413,7 +413,7 @@ export const TOPIC_TEMPLATES: Record<string, TopicTemplate[]> = {
     {
       name: "Аспектуальные нюансы",
       description:
-        "Тончайшие различия между Simple и Continuous, Perfect и Simple в художественном, научном и публицистическом тексте; авторская перспектива и точка зрения",
+        "Как выбор вида и времени меняет смысл высказывания: завершённость, длительность, повторяемость и отношение говорящего к событию; практика на живых примерах из речи, новостей и художественных текстов",
     },
     {
       name: "Модальность в дискурсе",
@@ -458,18 +458,49 @@ export const TOPIC_TEMPLATES: Record<string, TopicTemplate[]> = {
   ],
 };
 
-export function findTopicDescription(topicName: string): string | undefined {
-  const lower = topicName.toLowerCase();
-  for (const topics of Object.values(TOPIC_TEMPLATES)) {
-    for (const t of topics) {
-      if (
-        t.name.toLowerCase() === lower ||
-        lower.includes(t.name.toLowerCase()) ||
-        t.name.toLowerCase().includes(lower)
-      ) {
-        return t.description;
-      }
-    }
-  }
-  return undefined;
+const LEVEL_CODES: Record<string, readonly string[]> = {
+  beginner: ["A1", "A2"],
+  intermediate: ["B1", "B2"],
+  advanced: ["C1", "C2"],
+};
+
+function topicLevelCodes(level?: string): readonly string[] {
+  if (!level) return [];
+  const upper = level.toUpperCase();
+  if (/^[ABC][12]$/.test(upper)) return [upper];
+  return LEVEL_CODES[level.toLowerCase()] ?? [];
+}
+
+/**
+ * Описание темы по точному названию.
+ *
+ * Раньше поиск шёл через `includes()` в обе стороны и без учёта уровня:
+ * запрос «Past Simple» получал описание только правильных глаголов, а
+ * случайное совпадение подстроки могло подменить scope урока. Здесь:
+ *   1) сначала ищем точное совпадение по всем уровням;
+ *   2) затем — однозначный prefix вида «Тема: подтема» в пределах уровня;
+ *   3) при неоднозначности возвращаем undefined, чтобы генератор не получил
+ *      ложное ограничение.
+ */
+export function findTopicDescription(topicName: string, level?: string): string | undefined {
+  const query = topicName.toLowerCase().trim().replace(/\s+/g, " ");
+  if (!query) return undefined;
+
+  const all = Object.values(TOPIC_TEMPLATES).flat();
+  const exact = all.find((t) => t.name.toLowerCase() === query);
+  if (exact) return exact.description;
+
+  const codes = topicLevelCodes(level);
+  const scoped = codes.length > 0 ? codes.flatMap((code) => TOPIC_TEMPLATES[code] ?? []) : all;
+
+  const prefixes = scoped.filter((t) => {
+    const name = t.name.toLowerCase();
+    if (!name.startsWith(query) || name.length === query.length) return false;
+    // «Present Perfect» матчит «Present Perfect: введение», но не
+    // «Present Perfect Continuous» — продолжение должно быть подписью/уточнением.
+    const separator = name.slice(query.length).trimStart()[0];
+    return [":", "(", "[", "-", "–", "—"].includes(separator);
+  });
+
+  return prefixes.length === 1 ? prefixes[0].description : undefined;
 }

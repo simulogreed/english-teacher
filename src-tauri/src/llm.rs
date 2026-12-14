@@ -26,6 +26,9 @@ pub struct ModelSpec {
     pub file: &'static str,
     pub bytes: u64,
     pub sha256: &'static str,
+    /// Верхняя граница контекста для этой модели (токены). Фактический
+    /// контекст = min(это значение, потолок по RAM). None — общая политика.
+    pub preferred_context: Option<u32>,
     /// Дополнительные аргументы llama-server для этой модели
     /// (например, выключение thinking-режима у Qwen3.5).
     pub extra_args: &'static [&'static str],
@@ -40,6 +43,7 @@ pub const MODELS: &[ModelSpec] = &[
         file: "Qwen_Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
         bytes: 2_497_280_736,
         sha256: "2fde00ce69dd4899c70d020845e2638353015bba0fdf161b3eb965f2bca4464e",
+        preferred_context: None,
         extra_args: &[],
     },
     ModelSpec {
@@ -52,6 +56,7 @@ pub const MODELS: &[ModelSpec] = &[
         sha256: "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
         // Гибридный thinking у Qwen3.5 замедляет ответы и ломает формат
         // инструментов — для диалога его выключаем (рекомендация Habr 05/2026).
+        preferred_context: Some(32_768),
         extra_args: &["--reasoning", "off"],
     },
     ModelSpec {
@@ -62,6 +67,9 @@ pub const MODELS: &[ModelSpec] = &[
         file: "gemma-4-E4B-it-Q4_K_M.gguf",
         bytes: 4_977_171_584,
         sha256: "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87",
+        // Gemma 4 E4B обучена на 128K. На 32 ГиБ даём 64K: длинные чаты и
+        // генерация урока не упираются в окно; потолок по RAM ниже.
+        preferred_context: Some(65_536),
         extra_args: &[],
     },
     ModelSpec {
@@ -72,6 +80,7 @@ pub const MODELS: &[ModelSpec] = &[
         file: "Llama-3.2-3B-Instruct-Q4_K_M.gguf",
         bytes: 2_019_377_600,
         sha256: "6c99cc00ae910f6a532a80022cb4bc1939094527a089c29294b841c0bd87f74d",
+        preferred_context: None,
         extra_args: &[],
     },
 ];
@@ -101,33 +110,55 @@ const SLEEP_IDLE_SECS: u64 = 60;
 // ─── Адаптив размера контекста под объём RAM ─────────────────
 // llama-server держит KV-кэш и compute-буферы в общей памяти
 // (unified memory), поэтому размер контекста выбираем по RAM:
-//   ≥24 ГиБ — 16384, кэш f16;
+//   ≥24 ГиБ — база 24576, кэш f16;
 //   ≥16 ГиБ — 16384, кэш q8_0 (замерено: 3.66 ГиБ против 3.58
 //             у 8192/f16, т.е. вдвое больше контекста почти даром);
 //   меньше либо неизвестно — 8192, кэш q8_0 (безопасный пол).
-// Генерация экзамена идёт последовательным префетчем: пиковая
-// нагрузка KV — один запрос (~3–4к токенов), 8192 хватает.
+//
+// Модель может просить больше (preferred_context): Gemma 4 E4B обучена на
+// 128K и на 32 ГиБ получает 64K. Сверху — жёсткий потолок по RAM, чтобы
+// KV-кэш не увёл машину в swap.
+//
+// Сервер запускается с `--parallel 1`: контекст в llama-server задаётся на
+// слот, и дефолтные 4 слота умножали KV-кэш на 4, оставляя пользователю
+// объявленное окно лишь формально.
 
 struct ServerMemory {
-    context: &'static str,
+    context: u32,
     kv_cache: Option<&'static str>,
 }
 
-fn server_memory_for_ram(ram_gib: Option<u64>) -> ServerMemory {
+/// Потолок контекста по RAM: выше не пускаем ни одну модель.
+fn context_cap_for_ram(ram_gib: Option<u64>) -> u32 {
     match ram_gib {
-        Some(g) if g >= 24 => ServerMemory { context: "16384", kv_cache: None },
-        Some(g) if g >= 16 => ServerMemory { context: "16384", kv_cache: Some("q8_0") },
-        _ => ServerMemory { context: "8192", kv_cache: Some("q8_0") },
+        Some(g) if g >= 24 => 65_536,
+        Some(g) if g >= 16 => 24_576,
+        _ => 8_192,
     }
 }
 
-/// Контекст llama-server в токенах для текущей машины (та же политика, что при
-/// запуске: `server_memory_for_ram`). Парсим строку — она же уходит в `-c`.
-fn context_tokens_for_ram(ram_gib: Option<u64>) -> u32 {
-    server_memory_for_ram(ram_gib)
-        .context
-        .parse()
-        .unwrap_or(8192)
+fn server_memory_for_model(ram_gib: Option<u64>, spec: &ModelSpec) -> ServerMemory {
+    let base = match ram_gib {
+        Some(g) if g >= 24 => 24_576,
+        Some(g) if g >= 16 => 16_384,
+        _ => 8_192,
+    };
+    let context = spec
+        .preferred_context
+        .map(|preferred| preferred.min(context_cap_for_ram(ram_gib)))
+        .unwrap_or(base);
+    let kv_cache = if matches!(ram_gib, Some(g) if g >= 24) {
+        None
+    } else {
+        Some("q8_0")
+    };
+    ServerMemory { context, kv_cache }
+}
+
+/// Контекст llama-server в токенах для бюджета истории чата на фронте
+/// (та же политика, что при запуске: `server_memory_for_model`).
+pub fn context_tokens_for_model(ram_gib: Option<u64>, spec: &ModelSpec) -> u32 {
+    server_memory_for_model(ram_gib, spec).context
 }
 
 /// Аргументы командной строки llama-server: память, алиас каталога и сон при
@@ -145,7 +176,10 @@ fn build_server_args(
         "--port",
         &LLAMA_PORT.to_string(),
         "-c",
-        memory.context,
+        &memory.context.to_string(),
+        // Один слот: контекст не делится и не умножается на 4 KV-кэша.
+        "--parallel",
+        "1",
         "-ngl",
         "99",
         "--jinja",
@@ -273,6 +307,8 @@ pub struct ModelInfo {
     pub installed_bytes: u64,
     pub is_default: bool,
     pub is_active: bool,
+    /// Контекст, с которым сервер запустит эту модель на текущей RAM.
+    pub context_tokens: u32,
 }
 
 fn hex_encode(bytes: &[u8]) -> String {
@@ -300,21 +336,13 @@ fn emit_progress(
 }
 
 fn models_dir(app: &AppHandle) -> Result<PathBuf, String> {
-    let dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| format!("app_data_dir: {e}"))?
-        .join("models");
+    let dir = crate::paths::data_dir_ready(app)?.join("models");
     fs::create_dir_all(&dir).map_err(|e| format!("create models dir: {e}"))?;
     Ok(dir)
 }
 
 fn llm_dir(app: &AppHandle) -> Result<PathBuf, String> {
-    let dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| format!("app_data_dir: {e}"))?
-        .join("llm");
+    let dir = crate::paths::data_dir_ready(app)?.join("llm");
     fs::create_dir_all(&dir).map_err(|e| format!("create llm dir: {e}"))?;
     Ok(dir)
 }
@@ -852,7 +880,7 @@ async fn ensure_ready(
         .map_err(|e| format!("server.log clone: {e}"))?;
 
     let ram_gib = total_ram_gib();
-    let memory = server_memory_for_ram(ram_gib);
+    let memory = server_memory_for_model(ram_gib, spec);
     let _ = writeln!(
         log_file,
         "[english-teacher] RAM: {} ГиБ → контекст {}, kv-cache {}",
@@ -929,8 +957,18 @@ pub async fn llm_ensure(
                 break;
             }
         }
+        // Ждём не просто «сервер наш», а «сервер наш И грузит НУЖНУЮ модель».
+        // Раньше проверка была только на алиас: если с прошлого запуска
+        // остался llama-server с другой моделью (алиас у всех один —
+        // "local"), llm_ensure возвращался с Ok, и выбор пользователя
+        // в Настройках молча игнорировался: приложение работало на
+        // чужой модели.
         if server_is_ours().await {
-            return Ok(());
+            if serving_model_file().await.as_deref() == Some(spec.file) {
+                return Ok(());
+            }
+            // Сервер наш, но грузит другую модель — перезапускаем под нужную.
+            kill_llama(&state, Some(&app));
         }
         tokio::time::sleep(Duration::from_millis(500)).await;
     }
@@ -944,7 +982,11 @@ pub async fn llm_ensure(
 
 #[tauri::command]
 pub async fn llm_status(app: AppHandle, state: State<'_, LlmState>) -> Result<LlmStatus, String> {
-    let model = model_path(&app, default_spec())?;
+    // Путь к модели — справочное поле статуса. Если каталог недоступен
+    // для записи (sandbox/TCC), модель_path падает — а вместе с ним
+    // падал весь llm_status, и фронтенд не получал статуса вовсе.
+    // Статус сервера от этого не зависит: отдаём пустой путь.
+    let model = model_path(&app, default_spec()).unwrap_or_default();
     let running = {
         let mut guard = state.child.lock().map_err(|e| e.to_string())?;
         match guard.as_mut() {
@@ -964,6 +1006,11 @@ pub async fn llm_status(app: AppHandle, state: State<'_, LlmState>) -> Result<Ll
     } else {
         None
     };
+    // Контекст — у активной модели: у Gemma он выше базовой политики RAM.
+    let active_spec = active_model_id
+        .as_deref()
+        .and_then(spec_by_id)
+        .unwrap_or_else(default_spec);
     Ok(LlmStatus {
         // ready = именно НАШ сервер: чужой сервис на 8081 не должен
         // выглядеть как «модель готова» (трафик ушёл бы не туда).
@@ -973,7 +1020,7 @@ pub async fn llm_status(app: AppHandle, state: State<'_, LlmState>) -> Result<Ll
         busy,
         model_path: model.to_string_lossy().to_string(),
         active_model_id,
-        context_tokens: context_tokens_for_ram(total_ram_gib()),
+        context_tokens: context_tokens_for_model(total_ram_gib(), active_spec),
     })
 }
 
@@ -999,6 +1046,7 @@ pub async fn llm_models(app: AppHandle) -> Result<Vec<ModelInfo>, String> {
             installed_bytes,
             is_default: spec.id == DEFAULT_MODEL_ID,
             is_active: active_file.as_deref() == Some(spec.file),
+            context_tokens: context_tokens_for_model(total_ram_gib(), spec),
         });
     }
     Ok(list)
@@ -1098,44 +1146,63 @@ pub fn kill_llama(state: &LlmState, app: Option<&AppHandle>) {
 mod tests {
     use super::*;
 
-    /// Политка размера контекста по объёму RAM.
+    /// Политика размера контекста по объёму RAM (модель без предпочтений).
     #[test]
     fn server_memory_scales_with_ram() {
-        let big = server_memory_for_ram(Some(32));
-        assert_eq!(big.context, "16384");
-        assert_eq!(big.kv_cache, None, "32 ГиБ — честный f16");
+        let big = server_memory_for_model(Some(32), default_spec());
+        assert_eq!(big.context, 24_576);
+        assert_eq!(big.kv_cache, None, "32 ГиБ — честный f16 и запас контекста");
 
-        let mid = server_memory_for_ram(Some(16));
-        assert_eq!(mid.context, "16384");
+        let mid = server_memory_for_model(Some(16), default_spec());
+        assert_eq!(mid.context, 16_384);
         assert_eq!(mid.kv_cache, Some("q8_0"), "16 ГиБ — q8, цель по памяти");
 
-        let small = server_memory_for_ram(Some(8));
-        assert_eq!(small.context, "8192");
+        let small = server_memory_for_model(Some(8), default_spec());
+        assert_eq!(small.context, 8_192);
         assert_eq!(small.kv_cache, Some("q8_0"), "8 ГиБ — безопасный пол");
 
-        let unknown = server_memory_for_ram(None);
-        assert_eq!(unknown.context, "8192");
+        let unknown = server_memory_for_model(None, default_spec());
+        assert_eq!(unknown.context, 8_192);
         assert_eq!(unknown.kv_cache, Some("q8_0"), "неизвестная RAM — как на 8 ГиБ");
+    }
+
+    /// Модель может просить больше контекста, но потолок по RAM — закон.
+    #[test]
+    fn model_preferred_context_is_capped_by_ram() {
+        let gemma = spec_by_id("gemma4-e4b").expect("gemma в каталоге");
+        assert_eq!(server_memory_for_model(Some(32), gemma).context, 65_536);
+        assert_eq!(
+            server_memory_for_model(Some(16), gemma).context,
+            24_576,
+            "16 ГиБ: Gemma просит 64K, но потолок ниже"
+        );
+        assert_eq!(server_memory_for_model(Some(8), gemma).context, 8_192);
+
+        let qwen35 = spec_by_id("qwen35-4b").expect("qwen3.5 в каталоге");
+        assert_eq!(server_memory_for_model(Some(32), qwen35).context, 32_768);
     }
 
     /// Границы выбора: 24 включительно, ниже 16 — пол.
     #[test]
     fn server_memory_boundaries() {
-        assert_eq!(server_memory_for_ram(Some(24)).kv_cache, None);
-        assert_eq!(server_memory_for_ram(Some(23)).kv_cache, Some("q8_0"));
-        assert_eq!(server_memory_for_ram(Some(16)).context, "16384");
-        assert_eq!(server_memory_for_ram(Some(15)).context, "8192");
+        let spec = default_spec();
+        assert_eq!(server_memory_for_model(Some(24), spec).kv_cache, None);
+        assert_eq!(server_memory_for_model(Some(24), spec).context, 24_576);
+        assert_eq!(server_memory_for_model(Some(23), spec).kv_cache, Some("q8_0"));
+        assert_eq!(server_memory_for_model(Some(16), spec).context, 16_384);
+        assert_eq!(server_memory_for_model(Some(15), spec).context, 8_192);
         // Тот же контекст уходит фронту в `llm_status` — бюджет истории чата.
-        assert_eq!(context_tokens_for_ram(Some(16)), 16384);
-        assert_eq!(context_tokens_for_ram(None), 8192);
+        assert_eq!(context_tokens_for_model(Some(16), spec), 16_384);
+        assert_eq!(context_tokens_for_model(Some(32), spec), 24_576);
+        assert_eq!(context_tokens_for_model(None, spec), 8_192);
     }
 
     /// Аргументы спавна: сон при простое обязателен (иначе модель держит
     /// RAM весь простой), алиас и extra_args каталога доходят до сервера.
     #[test]
     fn server_args_enable_idle_sleep_and_keep_catalog_flags() {
-        let memory = server_memory_for_ram(Some(32));
         let spec = default_spec();
+        let memory = server_memory_for_model(Some(32), &spec);
         let args = build_server_args(std::path::Path::new("/tmp/model.gguf"), &memory, &spec);
 
         let i = args
@@ -1151,12 +1218,38 @@ mod tests {
             .expect("--alias обязателен");
         assert_eq!(args[alias + 1], MODEL_ALIAS);
 
+        // Контекст слота не множится на 4: сервер запускается с одним слотом.
+        let parallel = args
+            .iter()
+            .position(|a| a == "--parallel")
+            .expect("--parallel обязателен");
+        assert_eq!(args[parallel + 1], "1", "один слот: KV-кэш не умножается на 4");
+        let ctx = args.iter().position(|a| a == "-c").expect("-c обязателен");
+        assert_eq!(args[ctx + 1], "24576");
+
         // extra_args каталога доходят до сервера (проверяем на модели с флагами).
         let qwen35 = spec_by_id("qwen35-4b").expect("qwen35 в каталоге");
         let args = build_server_args(std::path::Path::new("/tmp/model.gguf"), &memory, qwen35);
         assert!(
             args.windows(2).any(|w| w == ["--reasoning", "off"]),
             "extra_args каталога должны дойти до сервера"
+        );
+
+        // Gemma 4 E4B: 64K на 32 ГиБ (обучена на 128K) и один слот.
+        let gemma = spec_by_id("gemma4-e4b").expect("gemma в каталоге");
+        let gemma_memory = server_memory_for_model(Some(32), gemma);
+        let gemma_args = build_server_args(
+            std::path::Path::new("/tmp/model.gguf"),
+            &gemma_memory,
+            gemma,
+        );
+        let ctx = gemma_args
+            .iter()
+            .position(|a| a == "-c")
+            .expect("-c обязателен");
+        assert_eq!(
+            gemma_args[ctx + 1], "65536",
+            "Gemma должна получать 64K на 32 ГиБ"
         );
     }
 

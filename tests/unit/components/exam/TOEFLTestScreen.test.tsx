@@ -55,6 +55,107 @@ const LISTENING_BLOCK: TOEFLListeningBlock = {
   ],
 };
 
+describe("TOEFLTestScreen: продолжение со второго пассажа (регресс B1)", () => {
+  const passage2: TOEFLPassage = {
+    ...passage,
+    id: 2,
+    title: "Second Passage",
+    questions: [
+      {
+        type: "basic",
+        questionNumber: 1,
+        question: "What is the second passage about?",
+        options: ["Second topic", "Other", "Third", "Fourth"],
+        correctIndex: 0,
+      },
+    ],
+  };
+
+  it("открывается на пассаже, указанном в startAt (а не на первом)", () => {
+    render(
+      <TOEFLTestScreen
+        test={{ passages: [passage, passage2] }}
+        startAt={1}
+        onExit={vi.fn()}
+        onComplete={vi.fn()}
+      />,
+    );
+
+    // Заголовок показывает второй текст из двух.
+    expect(screen.getByText("Текст 2 из 2")).toBeInTheDocument();
+    expect(screen.getByText("Second Passage")).toBeInTheDocument();
+    // Вопрос — из ВТОРОГО пассажа, а не из первого.
+    expect(screen.getByText("What is the second passage about?")).toBeInTheDocument();
+    expect(screen.queryByText("What is the main topic?")).not.toBeInTheDocument();
+  });
+
+  it("сообщает индекс последнего пройденного пассажа в onComplete", () => {
+    const onComplete = vi.fn();
+    render(
+      <TOEFLTestScreen
+        test={{ passages: [passage, passage2] }}
+        startAt={1}
+        onExit={vi.fn()}
+        onComplete={onComplete}
+      />,
+    );
+
+    fireEvent.click(screen.getByText("Second topic"));
+    fireEvent.click(screen.getByRole("button", { name: "Завершить" }));
+
+    // Ключ ответа — по смещению пассажей (второй пассаж начинается с 1),
+    // и индекс пассажа — 1, чтобы родитель продолжил с третьего.
+    expect(onComplete).toHaveBeenCalledWith({ 1: "A" }, 1);
+  });
+
+  it("кнопка «Назад» открывает последний вопрос ПРЕДЫДУЩЕГО пассажа (регресс B3)", () => {
+    const longPassage: TOEFLPassage = {
+      ...passage,
+      questions: [
+        {
+          type: "basic",
+          questionNumber: 1,
+          question: "First question?",
+          options: ["A1", "B1", "C1", "D1"],
+          correctIndex: 0,
+        },
+        {
+          type: "basic",
+          questionNumber: 2,
+          question: "Second question?",
+          options: ["A2", "B2", "C2", "D2"],
+          correctIndex: 0,
+        },
+        {
+          type: "basic",
+          questionNumber: 3,
+          question: "Third question?",
+          options: ["A3", "B3", "C3", "D3"],
+          correctIndex: 0,
+        },
+      ],
+    };
+
+    render(
+      <TOEFLTestScreen
+        test={{ passages: [longPassage, passage2] }}
+        startAt={1}
+        onExit={vi.fn()}
+        onComplete={vi.fn()}
+      />,
+    );
+
+    // С пассажа 2 идём назад — должен открыться вопрос 3 (индекс 2)
+    // первого пассажа, а не константа 9.
+    fireEvent.click(screen.getByRole("button", { name: "← Назад" }));
+
+    expect(screen.getByText("Текст 1 из 2")).toBeInTheDocument();
+    // Последний вопрос первого пассажа — «Third question?» (индекс 2),
+    // а не несуществующий вопрос 9.
+    expect(screen.getByText("Third question?")).toBeInTheDocument();
+  });
+});
+
 describe("TOEFLTestScreen Reading completion", () => {
   it("hands the selected Reading answers to onComplete", () => {
     const onComplete = vi.fn();
@@ -65,8 +166,11 @@ describe("TOEFLTestScreen Reading completion", () => {
     fireEvent.click(screen.getByRole("button", { name: "Завершить" }));
 
     // Родитель получает ответы, а не click-событие — иначе скоринг всегда 0.
+    // Второй аргумент — индекс последнего пройденного пассажа: без него
+    // родитель не знает, с какого пассажа продолжать (регресс: ученик
+    // проходил пассаж 1 дважды, а пассаж 2 не видел никогда).
     expect(onComplete).toHaveBeenCalledTimes(1);
-    expect(onComplete).toHaveBeenCalledWith({ 0: "A" });
+    expect(onComplete).toHaveBeenCalledWith({ 0: "A" }, 0);
   });
 
   it("reports an unanswered section instead of a bogus selection", () => {
@@ -76,7 +180,7 @@ describe("TOEFLTestScreen Reading completion", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Завершить" }));
 
-    expect(onComplete).toHaveBeenCalledWith({});
+    expect(onComplete).toHaveBeenCalledWith({}, 0);
   });
 });
 

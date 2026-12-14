@@ -11,8 +11,8 @@ import { DatabaseSync } from "node:sqlite";
 // ─────────────────────────────────────────────────────────────────────────────
 // AC-F8-2 [live LLM + e2e]: живой прогон читалки в приложении.
 // Фраза в чате → ReaderCard (готовая книга) → ReaderView (глава 1) →
-// «Next chapter» (глава 2) → закрыть → «Continue · гл. 2» → перезапуск
-// приложения → «Continue · гл. 2», ReaderView открывает главу 2, в БД та же
+// «Следующая глава» (глава 2) → закрыть → «Продолжить · гл. 2» → перезапуск
+// приложения → «Продолжить · гл. 2», ReaderView открывает главу 2, в БД та же
 // книга и currentChapter = 2. Прогон не оставляет ошибок в чате.
 //
 // Запуск: LIVE_LLM=1 npm run test:run -- tests/integration/reader-e2e-live.test.tsx
@@ -366,14 +366,14 @@ describe.runIf(LIVE && HAS_LLM)(
       );
       await waitForCardReady(600_000);
 
-      // 4. ReaderCard готова: CTA «Open reader», readerId в data-reader-trigger.
+      // 4. ReaderCard готова: CTA «Открыть книгу», readerId в data-reader-trigger.
       const trigger = document.querySelector<HTMLElement>("[data-reader-trigger]");
       expect(trigger, "готовая карточка без data-reader-trigger").toBeTruthy();
       const readerId = trigger!.getAttribute("data-reader-trigger")!;
-      const openButton = screen.getByRole("button", { name: "Open reader" });
+      const openButton = screen.getByRole("button", { name: "Открыть книгу" });
       expect(openButton).toBeTruthy();
 
-      // 5. Открываем ReaderView: глава 1 с прозой, «Next chapter» доступен.
+      // 5. Открываем ReaderView: глава 1 с прозой, «Следующая глава» доступен.
       await user.click(openButton);
       await waitFor(() => expect(screen.getByTestId("reader-view")).toBeTruthy(), {
         timeout: 30_000,
@@ -389,8 +389,8 @@ describe.runIf(LIVE && HAS_LLM)(
         "заголовок главы 1 пуст",
       ).toBeGreaterThan(2);
       expect(readerParagraphs().length, "глава 1 без прозы").toBeGreaterThanOrEqual(3);
-      const nextButton = screen.getByRole("button", { name: "Next chapter" });
-      expect(nextButton, "«Next chapter» недоступен на главе 1").toBeEnabled();
+      const nextButton = screen.getByRole("button", { name: "Следующая глава" });
+      expect(nextButton, "«Следующая глава» недоступен на главе 1").toBeEnabled();
 
       // 6. Следующая глава: генерация главой 2 через реальную LLM.
       await user.click(nextButton);
@@ -425,13 +425,13 @@ describe.runIf(LIVE && HAS_LLM)(
         .all(readerId) as Array<{ number: number }>;
       expect(chapterRows.map((row) => Number(row.number))).toEqual([1, 2]);
 
-      // 8. Закрываем читалку — карточка в чате показывает «Continue · гл. 2».
+      // 8. Закрываем читалку — карточка в чате показывает «Продолжить · гл. 2».
       await user.click(screen.getByRole("button", { name: "Назад" }));
       await waitFor(
         () =>
           expect(
-            screen.getByRole("button", { name: "Continue · гл. 2" }),
-            "карточка не показала «Continue · гл. 2» после закрытия читалки",
+            screen.getByRole("button", { name: "Продолжить · гл. 2" }),
+            "карточка не показала «Продолжить · гл. 2» после закрытия читалки",
           ).toBeTruthy(),
         { timeout: 30_000 },
       );
@@ -449,8 +449,8 @@ describe.runIf(LIVE && HAS_LLM)(
       const continueButton = await waitFor(
         () =>
           expect(
-            screen.getByRole("button", { name: "Continue · гл. 2" }),
-            "после перезапуска активный чат без «Continue · гл. 2»",
+            screen.getByRole("button", { name: "Продолжить · гл. 2" }),
+            "после перезапуска активный чат без «Продолжить · гл. 2»",
           ).toBeTruthy(),
         { timeout: 60_000 },
       ).catch(async () => {
@@ -468,12 +468,12 @@ describe.runIf(LIVE && HAS_LLM)(
         await waitFor(
           () =>
             expect(
-              screen.getByRole("button", { name: "Continue · гл. 2" }),
-              "в открытом чате нет «Continue · гл. 2»",
+              screen.getByRole("button", { name: "Продолжить · гл. 2" }),
+              "в открытом чате нет «Продолжить · гл. 2»",
             ).toBeTruthy(),
           { timeout: 30_000 },
         );
-        return screen.getByRole("button", { name: "Continue · гл. 2" });
+        return screen.getByRole("button", { name: "Продолжить · гл. 2" });
       });
 
       // 10. ReaderView после перезапуска открывает сразу главу 2.

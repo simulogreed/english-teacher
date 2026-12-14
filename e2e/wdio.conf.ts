@@ -21,8 +21,15 @@ const IDENTIFIER = "com.english-teacher.app";
 /** Маркер успеха из after() — приложение остаётся открытым для проверки. */
 const KEEP_OPEN = path.join(ROOT, "e2e", ".keep-open");
 
-const APP_DATA =
-  process.platform === "darwin"
+/**
+ * Каталог данных приложения. По умолчанию — стандартный app_data_dir
+ * Tauri. Переопределяется переменной ENGLISH_TEACHER_DATA_DIR (тот же
+ * механизм, что и в приложении — см. src-tauri/src/paths.rs): нужен,
+ * когда каталог по умолчанию недоступен для записи (sandbox/CI).
+ */
+const APP_DATA = process.env.ENGLISH_TEACHER_DATA_DIR
+  ? path.resolve(process.env.ENGLISH_TEACHER_DATA_DIR)
+  : process.platform === "darwin"
     ? path.join(os.homedir(), "Library", "Application Support", IDENTIFIER)
     : process.platform === "win32"
       ? path.join(os.homedir(), "AppData", "Local", IDENTIFIER)
@@ -167,6 +174,16 @@ export const config = {
         // Первый boot приложения грузит модель — даём запас.
         startTimeout: 300_000,
         commandTimeout: 120_000,
+        // Каталог данных приложения для прогона. По умолчанию —
+        // ~/Library/Application Support/com.english-teacher.app; на CI и в
+        // песочницах он может быть недоступен для записи, и приложение
+        // падает с «readonly database». Переопределяем переменной окружения
+        // (см. src-tauri/src/paths.rs).
+        env: {
+          ...(process.env.ENGLISH_TEACHER_DATA_DIR
+            ? { ENGLISH_TEACHER_DATA_DIR: process.env.ENGLISH_TEACHER_DATA_DIR }
+            : {}),
+        },
         // Фокус-хук ждёт __TAURI_INTERNALS__ 5с перед КАЖДОЙ командой.
         // Нам он не нужен — автоматизация не требует фокуса окна.
         // Отключение убирает 5-секундные задержки и предотвращает гонку

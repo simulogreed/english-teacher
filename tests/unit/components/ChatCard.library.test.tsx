@@ -209,7 +209,7 @@ describe("ChatCard: библиотека (F7 view-swap)", () => {
 
     await user.click(screen.getByTestId("sidebar-library"));
     const continueButton = await screen.findByRole("button", {
-      name: "Continue: The Missing Letter",
+      name: "Продолжить: The Missing Letter",
     });
     expect(screen.getByText("Глава 2 из 8")).toBeInTheDocument();
 
@@ -222,7 +222,7 @@ describe("ChatCard: библиотека (F7 view-swap)", () => {
       expect(screen.getByTestId("reader-library")).toHaveAttribute("data-state", "ready"),
     );
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Continue: The Missing Letter" })).toHaveFocus(),
+      expect(screen.getByRole("button", { name: "Продолжить: The Missing Letter" })).toHaveFocus(),
     );
   });
 });

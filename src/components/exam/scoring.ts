@@ -1,4 +1,5 @@
 import type { TOEFLListeningBlock, TOEFLReadingTest } from "@/types/toefl";
+import { passageOffsets } from "./answerKeys";
 
 /** Ответы Reading: ключ = индекс пассажа * 10 + номер вопроса в пассаже. */
 export type ReadingAnswers = Record<number, string | string[]>;
@@ -30,10 +31,15 @@ export function scoreReadingListening(
   let readingCorrect = 0;
   let readingTotal = 0;
 
+  // Ключи ответов — по фактическим длинам пассажей (passageOffsets), а не
+  // по захардкоженной десятке: иначе при пассаже ≠10 вопросов ключи
+  // пересекались, и ответ на один вопрос читался как ответ на другой.
+  const offsets = passageOffsets(test?.passages ?? []);
+
   test?.passages.forEach((passage, pIdx) => {
     readingTotal += passage.questions.length;
     passage.questions.forEach((q, qIdx) => {
-      const key = pIdx * 10 + qIdx;
+      const key = offsets[pIdx] + qIdx;
       const userAnswer = readingAnswers[key];
       if (q.type === "basic" || q.type === "vocabulary") {
         if (userAnswer === String.fromCharCode(65 + q.correctIndex)) readingCorrect++;

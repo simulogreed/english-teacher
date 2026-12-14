@@ -23,7 +23,7 @@ export function StudentProfileView({
   onStudyTopic,
   busy = false,
 }: StudentProfileViewProps) {
-  const { profile, updateProfile } = useStudentProfile();
+  const { profile, resetLevel } = useStudentProfile();
 
   // Плитка «слов в активном запасе»: считается локально, сбой БД не роняет
   // экран профиля — плитка показывает прочерк с пометкой «failed to load»,
@@ -44,9 +44,12 @@ export function StudentProfileView({
     };
   }, []);
 
+  // Сброс уровня: сбрасываются только cefr / grammarPath / recommendations
+  // (то, что определяется тестом). Цели, streak, статистика и словарь
+  // остаются. Перезагрузка приложения не нужна — App перерисовывает
+  // онбординг по флагу onboardingCompleted.
   const handleResetOnboarding = () => {
-    updateProfile({ onboardingCompleted: false });
-    window.location.reload();
+    resetLevel();
   };
 
   return (
@@ -85,6 +88,7 @@ export function StudentProfileView({
             sinceDate={profile.sinceDate}
             lessonsPerWeek={profile.lessonsPerWeek}
             streakDays={profile.streakDays}
+            streakRecord={profile.streakRecord}
             cefr={profile.cefr}
           />
 
@@ -100,6 +104,7 @@ export function StudentProfileView({
 
           <LearningTrack
             grammarPath={profile.grammarPath}
+            releasedFocus={profile.releasedFocus ?? null}
             busy={busy}
             onRecommendationClick={onRecommendationClick}
           />
@@ -112,6 +117,9 @@ export function StudentProfileView({
           >
             Сбросить уровень и пройти тест заново
           </button>
+          <p className="mt-1 text-[11px] text-[#c0c0c0] self-start">
+            Сбросится только уровень — цели, статистика и словарь сохранятся.
+          </p>
         </div>
       </div>
     </div>

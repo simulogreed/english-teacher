@@ -21,8 +21,10 @@ const ACTION_BUTTON =
 /**
  * Фазы генерации startReader — UI-оценка по времени: F3 не стримит phase-события.
  * 0–15 с — план, 15–75 с — текст главы 1, дальше — проверка уровня.
+ * continueReader не пишет план и главу 1: короткая шкала «пишем → проверяем».
  */
 const GENERATING_PHASES = ["План книги…", "Пишем главу 1…", "Проверяем уровень…"];
+const CONTINUE_PHASES = ["Пишем следующую главу…", "Проверяем и сохраняем…"];
 
 interface ReaderCardProps {
   result: ReaderCardResult;
@@ -37,7 +39,7 @@ type LoadState =
 
 function isGenerating(
   result: ReaderCardResult,
-): result is { generating: true; topic?: string; level?: string } {
+): result is { generating: true; topic?: string; level?: string; mode?: "new" | "continue" } {
   return "generating" in result && result.generating === true;
 }
 
@@ -58,16 +60,22 @@ export function ReaderCard({ result, onOpen, onRetry }: ReaderCardProps) {
   const [phaseIndex, setPhaseIndex] = useState(0);
   const peopleId = useId();
 
+  // mode меняется только при старте нового запроса; фазы не должны
+  // перезапускаться от любого ререндера карточки.
+  const generatingMode = generating ? result.mode : undefined;
   useEffect(() => {
-    if (!generating) return;
+    if (!generatingMode && !generating) return;
     setPhaseIndex(0);
-    const toChapter = setTimeout(() => setPhaseIndex(1), 15_000);
-    const toCheck = setTimeout(() => setPhaseIndex(2), 75_000);
+    const continuing = generatingMode === "continue";
+    const toSecond = setTimeout(() => setPhaseIndex(1), continuing ? 60_000 : 15_000);
+    const toThird = continuing
+      ? undefined
+      : setTimeout(() => setPhaseIndex(2), 75_000);
     return () => {
-      clearTimeout(toChapter);
-      clearTimeout(toCheck);
+      clearTimeout(toSecond);
+      if (toThird) clearTimeout(toThird);
     };
-  }, [generating]);
+  }, [generating, generatingMode]);
 
   const load = useCallback(async () => {
     if (!readerId) return;
@@ -103,19 +111,22 @@ export function ReaderCard({ result, onOpen, onRetry }: ReaderCardProps) {
   }, [readerId, load]);
 
   if (isGenerating(result)) {
+    const continuing = result.mode === "continue";
+    const phases = continuing ? CONTINUE_PHASES : GENERATING_PHASES;
     return (
       <div
         data-testid="reader-card"
         data-state="generating"
+        data-mode={continuing ? "continue" : "new"}
         data-phase={phaseIndex}
         role="status"
         aria-busy="true"
         aria-live="polite"
         className={CARD}
       >
-        <div className={READER_LABEL}>READER</div>
+        <div className={READER_LABEL}>КНИГА</div>
         <div className="mt-1 text-sm font-medium text-foreground">
-          {GENERATING_PHASES[phaseIndex]}
+          {phases[phaseIndex]}
         </div>
         {(result.topic || result.level) && (
           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-foreground/70">
@@ -136,6 +147,11 @@ export function ReaderCard({ result, onOpen, onRetry }: ReaderCardProps) {
           <div className={cn(SKELETON, "h-3 w-full")} />
           <div className={cn(SKELETON, "h-1 w-full")} />
         </div>
+        <p className="mt-2 text-xs text-foreground/60">
+          {continuing
+            ? "Обычно следующая глава пишется 1–2 минуты. Можно не закрывать чат."
+            : "Обычно книга собирается 1–2 минуты. Можно не закрывать чат."}
+        </p>
       </div>
     );
   }
@@ -143,7 +159,7 @@ export function ReaderCard({ result, onOpen, onRetry }: ReaderCardProps) {
   if (isFailed(result)) {
     return (
       <div data-testid="reader-card" data-state="error" role="alert" className={CARD}>
-        <div className={READER_LABEL}>READER</div>
+        <div className={READER_LABEL}>КНИГА</div>
         <p className="mt-1 text-sm text-foreground">{result.error}</p>
         <button type="button" onClick={() => onRetry?.()} className={cn(ACTION_BUTTON, FOCUS_RING)}>
           Попробовать снова
@@ -155,7 +171,7 @@ export function ReaderCard({ result, onOpen, onRetry }: ReaderCardProps) {
   if (!readerId) {
     return (
       <div data-testid="reader-card" data-state="error" role="alert" className={CARD}>
-        <div className={READER_LABEL}>READER</div>
+        <div className={READER_LABEL}>КНИГА</div>
         <p className="mt-1 text-sm text-foreground">Книга не найдена.</p>
         <button type="button" onClick={() => onRetry?.()} className={cn(ACTION_BUTTON, FOCUS_RING)}>
           Попробовать снова
@@ -167,7 +183,7 @@ export function ReaderCard({ result, onOpen, onRetry }: ReaderCardProps) {
   if (state.status === "error") {
     return (
       <div data-testid="reader-card" data-state="error" role="alert" className={CARD}>
-        <div className={READER_LABEL}>READER</div>
+        <div className={READER_LABEL}>КНИГА</div>
         <p className="mt-1 text-sm text-foreground">{state.message}</p>
         <button type="button" onClick={() => void load()} className={cn(ACTION_BUTTON, FOCUS_RING)}>
           {state.action}
@@ -186,7 +202,7 @@ export function ReaderCard({ result, onOpen, onRetry }: ReaderCardProps) {
         aria-live="polite"
         className={CARD}
       >
-        <div className={READER_LABEL}>READER</div>
+        <div className={READER_LABEL}>КНИГА</div>
         <div className="mt-2 flex flex-col gap-2" aria-hidden="true">
           <div className={cn(SKELETON, "h-4 w-2/3")} />
           <div className={cn(SKELETON, "h-3 w-full")} />
@@ -200,15 +216,15 @@ export function ReaderCard({ result, onOpen, onRetry }: ReaderCardProps) {
   const { reader } = state.data;
   const completed = reader.status === "completed";
   const ctaLabel = completed
-    ? "Read again"
+    ? "Перечитать"
     : reader.currentChapter <= 1
-      ? "Open reader"
-      : `Continue · гл. ${reader.currentChapter}`;
+      ? "Открыть книгу"
+      : `Продолжить · гл. ${reader.currentChapter}`;
 
   return (
     <div data-testid="reader-card" data-state={completed ? "completed" : "ready"} className={CARD}>
       <div className="flex flex-wrap items-center gap-2">
-        <span className={READER_LABEL}>READER</span>
+        <span className={READER_LABEL}>КНИГА</span>
         <span className="rounded-lg bg-muted px-2 py-0.5 text-xs font-medium text-foreground">
           {reader.level}
         </span>
@@ -221,6 +237,13 @@ export function ReaderCard({ result, onOpen, onRetry }: ReaderCardProps) {
       {reader.blurb && (
         <p className="mt-1 text-sm text-foreground/70 break-words" lang="en">
           {reader.blurb}
+        </p>
+      )}
+      {(reader.plan.learningFocus?.activeTargets?.length ?? 0) > 0 && (
+        <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-foreground/70">
+          <span className="rounded-full bg-accent/10 px-2 py-0.5 text-foreground">
+            Фокус: <span lang="en">{reader.plan.learningFocus?.activeTargets.join(", ")}</span>
+          </span>
         </p>
       )}
 
@@ -236,7 +259,7 @@ export function ReaderCard({ result, onOpen, onRetry }: ReaderCardProps) {
               FOCUS_RING,
             )}
           >
-            People ({reader.people.length})
+            Персонажи ({reader.people.length})
           </button>
           <ul id={peopleId} hidden={!peopleOpen} className="mt-1 flex flex-col gap-0.5">
             {reader.people.map((person, index) => (

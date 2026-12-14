@@ -1,21 +1,58 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import { speakSequence, stopSpeech, isSpeechSupported } from "@/lib/speech";
+import { stripOptionLetter } from "./answerKeys";
 import type { TOEFLListeningBlock } from "@/types/toefl";
 
 interface ListeningSectionScreenProps {
   blocks: TOEFLListeningBlock[];
   onComplete: (answers: Record<string, Record<number, string | string[]>>) => void;
+  /**
+   * Выход из секции (B17).
+   *
+   * У Reading есть кнопка «← Выход», а у Listening — нет: ученик, у
+   * которого озвучка не закончилась или сломался сценарий, оказывался
+   * в секции без единого способа выйти — только перезапуск приложения.
+   */
+  onExit?: () => void;
 }
 
 type PlayState = "idle" | "playing" | "played";
 
-export function ListeningSectionScreen({ blocks, onComplete }: ListeningSectionScreenProps) {
+/** Общий лимит секции Listening: 45 минут на три блока. */
+const LISTENING_TIME_LIMIT_SEC = 45 * 60;
+
+/** Формат mm:ss для таймера. */
+function formatClock(totalSeconds: number): string {
+  const s = Math.max(0, Math.floor(totalSeconds));
+  const m = Math.floor(s / 60);
+  return `${m}:${String(s % 60).padStart(2, "0")}`;
+}
+
+export function ListeningSectionScreen({ blocks, onComplete, onExit }: ListeningSectionScreenProps) {
   const [currentBlockIdx, setCurrentBlockIdx] = useState(0);
   const [playState, setPlayState] = useState<PlayState>("idle");
   const [currentQ, setCurrentQ] = useState(0);
   const [answers, setAnswers] = useState<Record<string, Record<number, string | string[]>>>({});
   const [progress, setProgress] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  /**
+   * Оставшееся время Listening (B12).
+   *
+   * Раньше в шапке стояли константы "34:50" для лекции и "31:20" для
+   * беседы — они не менялись никогда, то есть счётчик не шёл. Теперь
+   * это настоящий отсчёт от общего лимита секции (Listening в TOEFL iBT
+   * — около 60 минут; для локального приложения берём 45 минут на все
+   * три блока, 15 на каждый). Переход между блоками время НЕ сбрасывает —
+   * лимит общий на секцию.
+   */
+  const [secondsLeft, setSecondsLeft] = useState(LISTENING_TIME_LIMIT_SEC);
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setSecondsLeft((s) => (s > 0 ? s - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const block = blocks[currentBlockIdx];
   const isLecture = block.block_type === "lecture";
@@ -32,6 +69,12 @@ export function ListeningSectionScreen({ blocks, onComplete }: ListeningSectionS
   }, []);
 
   const blockAnswers = answers[currentBlockIdx] ?? {};
+
+  // Актуальные ответы — ref, чтобы «Завершить раздел» видел последний ответ.
+  const answersRef = useRef(answers);
+  useEffect(() => {
+    answersRef.current = answers;
+  }, [answers]);
 
   function speakTranscript() {
     if (!isSpeechSupported()) {
@@ -70,7 +113,10 @@ export function ListeningSectionScreen({ blocks, onComplete }: ListeningSectionS
   const handleNext = useCallback(() => {
     if (isLastQ) {
       if (isLastBlock) {
-        onComplete(answers);
+        // B2: отдаём актуальные ответы. Снимок `answers` из замыкания
+        // useCallback на один клик отставал от state — ответ на последний
+        // вопрос последнего блока не попадал в результат.
+        onComplete({ ...answersRef.current });
       } else {
         setCurrentBlockIdx((prev) => prev + 1);
         setCurrentQ(0);
@@ -80,20 +126,33 @@ export function ListeningSectionScreen({ blocks, onComplete }: ListeningSectionS
     } else {
       setCurrentQ((prev) => prev + 1);
     }
-  }, [isLastQ, isLastBlock, answers, onComplete, currentBlockIdx]);
+  }, [isLastQ, isLastBlock, onComplete, currentBlockIdx]);
 
   return (
     <div className="flex-1 flex flex-col min-h-0 bg-white">
       {/* Chrome Header */}
       <div className="h-[52px] px-4 flex items-center justify-between shrink-0 border-b border-[#ebebeb] bg-[#1a1a18] text-white">
         <div className="flex items-center gap-4">
+          {onExit && (
+            <button
+              onClick={onExit}
+              className="text-[11px] opacity-70 hover:opacity-100 transition-opacity"
+            >
+              ← Выход
+            </button>
+          )}
           <div className="text-[10px] opacity-60 tracking-wider uppercase">
             TOEFL iBT · Listening
           </div>
         </div>
         <div className="flex items-center gap-6">
-          <div className="text-[12px] font-medium text-[#C8A97A]">
-            ⏱ {isLecture ? "34:50" : "31:20"}
+          <div
+            className={`text-[12px] font-medium ${
+              secondsLeft <= 60 ? "text-[#EF4444]" : "text-[#C8A97A]"
+            }`}
+            data-testid="listening-timer"
+          >
+            ⏱ {formatClock(secondsLeft)}
           </div>
           <div className="text-[11px] opacity-80">
             {isLecture ? "Lecture" : "Conversation"} · {currentBlockIdx + 1} of {blocks.length}
@@ -170,7 +229,7 @@ export function ListeningSectionScreen({ blocks, onComplete }: ListeningSectionS
               </div>
 
               {/* Question */}
-              <div>
+              <div data-testid="listening-question">
                 <div className="text-[10px] text-[#7A7570] font-mono tracking-wider uppercase mb-2">
                   QUESTION {question.question_id.replace("q", "")} —{" "}
                   {questionTypeLabel(question.question_type)}
@@ -282,7 +341,7 @@ function StandardMCQ({
           }`}
         >
           <span className="text-[11px] font-bold text-[#7A7570] mr-2">{opt.id}</span>
-          <span className="text-[14px]">{opt.text}</span>
+          <span className="text-[14px]">{stripOptionLetter(opt.text)}</span>
         </button>
       ))}
     </div>
@@ -347,7 +406,7 @@ function CheckboxMCQ({
                   </svg>
                 )}
               </div>
-              <span className="text-[14px]">{opt.text}</span>
+              <span className="text-[14px]">{stripOptionLetter(opt.text)}</span>
             </button>
           );
         })}

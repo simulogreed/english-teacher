@@ -11,6 +11,7 @@
  *   context.ts           compose() — склейка базового промпта с контекстом
  *   chat.ts              личность Emma (инструмент chat)
  *   grammar.ts           грамматический урок
+ *   practical.ts         практический/функциональный урок
  *   intro.ts             введение в тему/план (startIntro)
  *   vocabulary.ts        лексика (стартовая + в составе урока)
  *   wordCard.ts          карточка одного слова (глобальный поиск вокабуляра)
@@ -37,7 +38,16 @@ export { buildRouterPrompt } from "./router";
 
 export { CHAT_PERSONALITY_PROMPT } from "./chat";
 
-export { buildGrammarPrompt, type GrammarPromptVars } from "./grammar";
+export {
+  buildGrammarPrompt,
+  buildGrammarOutlinePrompt,
+  buildGrammarRuleDetailPrompt,
+  buildGrammarExtrasPrompt,
+  grammarLevelBand,
+  type GrammarPromptVars,
+} from "./grammar";
+
+export { buildPracticalLessonPrompt, type PracticalPromptVars } from "./practical";
 
 export { buildIntroPrompt, type IntroPromptVars } from "./intro";
 
@@ -46,6 +56,7 @@ export { buildVocabularyPrompt, type VocabularyPromptVars } from "./vocabulary";
 export { buildWordCardPrompt, type WordCardPromptVars } from "./wordCard";
 
 export { buildQuizPrompt, type QuizPromptVars } from "./quiz";
+export { buildPracticalQuizPrompt, type PracticalQuizPromptVars } from "./quiz";
 
 export {
   buildReadingTextPrompt,

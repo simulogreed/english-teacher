@@ -21,7 +21,13 @@ export interface RoleplayScenePromptVars {
 export function buildRoleplayScenePrompt(vars: RoleplayScenePromptVars): string {
   const { scenario, level, focus, setting } = vars;
   const focusNote = focus ? `\nThe student specifically wants to focus on: ${focus}.` : "";
-  const levelDesc = level === "beginner" ? "A1-A2" : level === "intermediate" ? "B1-B2" : "C1-C2";
+  const upper = level.toUpperCase();
+  const levelDesc =
+    upper === "A1" || upper === "A2" || level === "beginner"
+      ? "A1-A2"
+      : upper === "C1" || upper === "C2" || level === "advanced"
+        ? "C1-C2"
+        : "B1-B2";
 
   const settingRule = setting
     ? `## STUDENT'S SETTING (the scene MUST happen here)

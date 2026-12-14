@@ -1,5 +1,5 @@
 interface LessonLabelProps {
-  color: "blue" | "green" | "purple";
+  color: "blue" | "green" | "purple" | "pink";
   text: string;
 }
 
@@ -33,6 +33,21 @@ const colorMap = {
         <path d="M2 2h5l3 3v5H2z" />
         <line x1="4" y1="6" x2="8" y2="6" />
         <line x1="4" y1="8" x2="7" y2="8" />
+      </svg>
+    ),
+  },
+  pink: {
+    text: "text-[#b04b7a]",
+    icon: (
+      <svg
+        viewBox="0 0 12 12"
+        className="w-3 h-3"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      >
+        <path d="M2.5 5A2.5 2.5 0 0 1 5 2.5h2A2.5 2.5 0 0 1 9.5 5v2A2.5 2.5 0 0 1 7 9.5H5A2.5 2.5 0 0 1 2.5 7V5z" />
+        <path d="M3 12l1.5-2.5M9 12L7.5 9.5" strokeLinecap="round" />
       </svg>
     ),
   },

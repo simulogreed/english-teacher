@@ -33,7 +33,7 @@ export function WelcomeScreen({ onStart }: WelcomeScreenProps) {
             <circle cx="12" cy="12" r="10" />
             <polyline points="12 6 12 12 16 14" />
           </svg>
-          5–15 минут
+          7–12 минут
         </span>
         <span className="bg-[#F5E8D8] text-[#8B6A3E] text-[12px] font-medium px-3 py-1.5 rounded-full flex items-center gap-[5px]">
           <svg

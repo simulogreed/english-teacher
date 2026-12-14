@@ -326,6 +326,17 @@ vi.mock("@/components/EmptyState", () => ({ EmptyState: () => null }));
 
 import { ChatCard } from "@/components/ChatCard";
 
+function passedQuiz(): ActiveQuizLite {
+  return {
+    ...unfinishedQuiz(),
+    score: 1,
+    userAnswers: [0],
+    isCompleted: true,
+    isPassed: true,
+    answeredCurrent: false,
+  };
+}
+
 function unfinishedQuiz(): ActiveQuizLite {
   return {
     messageId: "m-quiz",
@@ -356,6 +367,29 @@ beforeEach(() => {
 });
 
 describe("ChatCard: кнопка «Следующий юнит →» у lesson-юнита (F-roadmap e5b5f78)", () => {
+  it("сданный квиз сам не перескакивает юнит: переход только по кнопке", async () => {
+    const user = userEvent.setup();
+    h.tc.activeQuiz = passedQuiz();
+
+    render(<ChatCard />);
+    await flushTimers(600);
+
+    // После результата план остаётся на текущем юните: никакого фонового
+    // перехода и никакой генерации следующего урока.
+    expect(h.store.advanceCalls).toBe(0);
+    expect(h.unitById("u2")?.status).toBe("in_progress");
+    expect(h.tc.sendCalls).toEqual([]);
+
+    const button = await screen.findByRole("button", { name: "Следующий юнит →" });
+    await user.click(button);
+
+    expect(h.store.advanceCalls).toBe(1);
+    expect(h.unitById("u2")?.status).toBe("completed");
+    expect(h.unitById("u3")?.status).toBe("in_progress");
+    expect(h.store.profileMarkCalls.length).toBeGreaterThan(0);
+    expect(h.tc.sendCalls).toHaveLength(1);
+  });
+
   it("(в) ручной переход при незавершённом квизе: discardQuiz без результата, ровно один переход", async () => {
     const user = userEvent.setup();
     h.tc.activeQuiz = unfinishedQuiz();
@@ -397,6 +431,25 @@ describe("ChatCard: кнопка «Следующий юнит →» у lesson-�
     expect(prompt).toContain("Авто-урок 3");
     expect(prompt).toContain("present perfect");
     expect(prompt).toContain("intermediate");
+  });
+
+  it("(г) следующий practical-юнит получает промпт практического урока, не грамматики", async () => {
+    const user = userEvent.setup();
+    h.store.roadmap = {
+      ...h.store.roadmap!,
+      units: h.store.roadmap!.units.map((unit) =>
+        unit.id === "u3" ? { ...unit, lessonKind: "practical" as const } : unit,
+      ),
+    };
+
+    render(<ChatCard />);
+    await user.click(await screen.findByRole("button", { name: "Следующий юнит →" }));
+    await flushTimers(600);
+
+    expect(h.tc.sendCalls).toHaveLength(1);
+    expect(h.tc.sendCalls[0]).toContain("Проведи практический урок");
+    expect(h.tc.sendCalls[0]).toContain("Авто-урок 3");
+    expect(h.tc.sendCalls[0]).not.toContain("Проведи полный урок");
   });
 
   it("(г) следующий intro-юнит получает авто-промпт введения (маршрут в startIntro, не в chat)", async () => {

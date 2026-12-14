@@ -96,7 +96,15 @@ export function buildWritingScoringPrompt(
 - language_use: grammar, vocabulary, academic register`;
   }
 
-  prompt += `\n\nReturn JSON with this exact structure:
+  prompt += `\n\nSCALE — IMPORTANT:
+- "scores" are on the ETS 1-5 rubric scale (1-5 each).
+- "total_raw" is the sum of the four "scores" (4-20).
+- "toefl_score" is the TOEFL Writing section score: an INTEGER from 0 to 30
+  (30 = best, 0 = worst), NOT the rubric sum. Convert it yourself:
+  a full 5/5 response is roughly 24-30, 4/5 is 17-23, 3/5 is 10-16,
+  2/5 is 4-9, 1/5 is 0-3.
+
+Return JSON with this exact structure:
 {
   "task_type": "${block.task_type}",
   "scores": { ${isTask1 ? '"content_accuracy": N, "content_completeness": N, "language_use": N, "organization": N' : '"position_clarity": N, "argument_quality": N, "engagement": N, "language_use": N'} },

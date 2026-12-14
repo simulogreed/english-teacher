@@ -71,6 +71,18 @@ function normalizeText(text: string): string {
     .trim();
 }
 
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Вхождение именно фразы, а не случайной подстроки: «she go» не в «she goes». */
+function containsWholePhrase(text: string, phrase: string): boolean {
+  if (!text || !phrase) return false;
+  return new RegExp(`(?:^|[^\\p{L}\\p{N}])${escapeRegExp(phrase)}(?:$|[^\\p{L}\\p{N}])`, "u").test(
+    text,
+  );
+}
+
 const LATIN_RE = /[A-Za-z]/;
 const CYRILLIC_RE = /[А-Яа-яЁё]/;
 
@@ -167,6 +179,9 @@ function exampleIssue(example: GrammarExample): string | null {
   const translation = example.translation?.trim() ?? "";
 
   if (!LATIN_RE.test(sentence)) return "в предложении нет английского текста";
+  // Обрезанный пример («...on this proj») учит неверной фразе: финальная
+  // пунктуация обязательна (точка, вопрос, восклицание, многоточие).
+  if (!/[.!?…]["'»)]?$/u.test(sentence)) return "предложение обрезано (нет финальной точки)";
   if (!CYRILLIC_RE.test(translation)) return "перевод без кириллицы";
   if (normalizeText(sentence) === normalizeText(translation)) {
     return "перевод совпадает с предложением";
@@ -181,6 +196,7 @@ function sanitizeExamples(
   examples: GrammarExample[] | undefined,
   label: string,
   removed: string[],
+  seenExamples?: Set<string>,
 ): GrammarExample[] {
   const valid: GrammarExample[] = [];
   for (const example of examples ?? []) {
@@ -189,9 +205,73 @@ function sanitizeExamples(
       removed.push(`${label}: пример «${example.sentence ?? ""}» — ${issue}`);
       continue;
     }
+    // F8: одно и то же предложение не иллюстрирует разные правила —
+    // повтор «She has been studying for three hours» в 3 правилах из 6 не
+    // добавляет материала, а маскирует нехватку примеров.
+    if (seenExamples) {
+      const key = normalizeText(example.sentence);
+      if (seenExamples.has(key)) {
+        removed.push(`${label}: пример «${example.sentence}» уже был в уроке`);
+        continue;
+      }
+      seenExamples.add(key);
+    }
     valid.push(example);
   }
   return valid;
+}
+
+/**
+ * Детерминированное исправление частой ошибки «I/He/She/We/They are …»:
+ * список подлежащих и «are» заменяются на нотацию "Subject + am/is/are +".
+ * Возвращает null, если паттерн не распознан — тогда правило отбраковывается.
+ */
+export function repairFormulaAgreement(formula: string): string | null {
+  const value = (formula ?? "").trim();
+  if (!formulaAgreementIssue(value)) return value;
+  const pattern =
+    /^((?:I|He|She|It|We|You|They)(?:\s*[/,-]\s*(?:I|He|She|It|We|You|They))*)\s+are\b\s*(.*)$/iu;
+  const match = value.match(pattern);
+  if (!match) return null;
+  const rest = match[2].trim();
+  if (!rest) return "Subject + am/is/are";
+  return `Subject + am/is/are + ${rest}`;
+}
+
+/**
+ * Формула-проза: модель вместо нотации пишет описание употребления
+ * («Present Perfect Simple — без указания времени (например, '...') vs ...»).
+ * Курированные листы используют русские метапеременные («начальная форма»),
+ * поэтому кириллица сама по себе не приговор — нужен признак прозы.
+ */
+export function formulaLooksLikeProse(formula: string): boolean {
+  const value = (formula ?? "").trim();
+  if (!value) return false;
+  const hasCyrillic = /[А-Яа-яЁё]/u.test(value);
+  if (!hasCyrillic) return false;
+  const hasNotation = value.includes("+");
+  const hasExampleMarker = /например|for example|e\.g\./iu.test(value);
+  const hasQuotedSentence = /['"«“][^'"»”]{4,}\s+[^'"»”]{2,}['"»”]/u.test(value);
+  return !hasNotation || hasExampleMarker || hasQuotedSentence;
+}
+
+/**
+ * Формула с перечислением подлежащих обязана быть верной для КАЖДОГО из них.
+ * Живой прогон: «I/He/She/We/They are going to + verb» — «I are» неверно, а
+ * ученик учит формулу наизусть. Ловим только явное противоречие be-формы:
+ * singular-местоимение + are без is/am.
+ */
+export function formulaAgreementIssue(formula: string): string | null {
+  const value = (formula ?? "").toLowerCase();
+  if (!value.trim()) return null;
+  const hasSingular = /(?:^|[^a-z])(?:i|he|she|it)(?:[^a-z]|$)/u.test(value);
+  const hasAre = /(?:^|[^a-z])are(?:[^a-z]|$)/u.test(value);
+  const hasIs = /(?:^|[^a-z])is(?:[^a-z]|$)/u.test(value);
+  const hasAm = /(?:^|[^a-z])am(?:[^a-z]|$)/u.test(value);
+  if (hasSingular && hasAre && !hasIs && !hasAm) {
+    return "формула ставит are после I/he/she/it — не согласуется с подлежащими";
+  }
+  return null;
 }
 
 /**
@@ -242,6 +322,12 @@ export function sanitizeGrammarLesson(lesson: GrammarLesson): SanitizeGrammarRes
   );
   if (ruleSummaryFail) return { ok: false, reason: ruleSummaryFail, removed, validRules: 0 };
 
+  const objectives = (lesson.objectives ?? [])
+    .map((objective) => objective.trim())
+    .filter((objective) => objective.length > 0 && !factIssue(objective))
+    .slice(0, 4);
+
+  const seenExamples = new Set<string>();
   const rules: GrammarRule[] = [];
   for (const rule of lesson.rules) {
     const label = rule.label?.trim() || "правило без названия";
@@ -254,16 +340,42 @@ export function sanitizeGrammarLesson(lesson: GrammarLesson): SanitizeGrammarRes
       removed.push(`${label}: нет формулы или объяснения`);
       continue;
     }
-    const explanation = dedupeField(rule.explanation, label, seenSentences, removed);
-    const examples = sanitizeExamples(rule.examples, label, removed);
+    // Формула — это нотация, а не описание употребления. Кириллица сама по
+    // себе легальна в курированных листах («Subject + V2 — начальная форма»),
+    // поэтому ловим именно подмену формулы прозой: нет грамматической
+    // нотации с «+» или внутрь формулы просочились примеры/«например».
+    if (formulaLooksLikeProse(rule.formula)) {
+      removed.push(`${label}: формула на русском вместо грамматической нотации`);
+      continue;
+    }
+    const formulaIssue = formulaAgreementIssue(rule.formula);
+    let formula = rule.formula;
+    if (formulaIssue) {
+      // Не теряем главное правило темы: правую нотацию восстанавливаем
+      // детерминированно, если паттерн распознан.
+      const repaired = repairFormulaAgreement(rule.formula);
+      if (!repaired) {
+        removed.push(`${label}: ${formulaIssue}`);
+        continue;
+      }
+      formula = repaired;
+      removed.push(`${label}: ${formulaIssue} → исправлено на "${repaired}"`);
+    }
+    const dedupedExplanation = dedupeField(rule.explanation, label, seenSentences, removed);
+    // Дубликат не должен уничтожать единственное объяснение правила: лучше
+    // оставить повтор, чем отдать правило без текста.
+    const explanation = dedupedExplanation.trim() ? dedupedExplanation : rule.explanation;
+    const examples = sanitizeExamples(rule.examples, label, removed, seenExamples);
     if (examples.length === 0) {
       removed.push(`${label}: нет валидных примеров`);
       continue;
     }
     rules.push(
-      explanation === rule.explanation && examples.length === rule.examples.length
+      explanation === rule.explanation &&
+        examples.length === rule.examples.length &&
+        formula === rule.formula
         ? rule
-        : { ...rule, explanation, examples },
+        : { ...rule, formula, explanation, examples },
     );
   }
 
@@ -306,7 +418,10 @@ export function sanitizeGrammarLesson(lesson: GrammarLesson): SanitizeGrammarRes
       removed.push(`${situation}: ${factOfScenario}`);
       continue;
     }
-    const description = dedupeField(scenario.description, situation, seenSentences, removed);
+    const dedupedDescription = dedupeField(scenario.description, situation, seenSentences, removed);
+    // Как и с объяснением правила: дедупликация не должна оставить сценарий
+    // без описания и завалить этим финальную схему.
+    const description = dedupedDescription.trim() ? dedupedDescription : scenario.description;
     const examples = sanitizeExamples(scenario.examples, situation, removed);
     if (examples.length === 0) {
       removed.push(`${situation}: нет валидных примеров`);
@@ -339,7 +454,7 @@ export function sanitizeGrammarLesson(lesson: GrammarLesson): SanitizeGrammarRes
       removed.push(`частые ошибки: «${entry.mistake}» — исправление совпадает с ошибкой`);
       continue;
     }
-    if (correction.includes(mistake)) {
+    if (containsWholePhrase(correction, mistake)) {
       removed.push(`частые ошибки: «${entry.mistake}» — исправление содержит ошибку`);
       continue;
     }
@@ -350,17 +465,31 @@ export function sanitizeGrammarLesson(lesson: GrammarLesson): SanitizeGrammarRes
     commonMistakes.push(entry);
   }
 
-  return {
-    ok: true,
-    lesson: {
-      ...lesson,
-      subtitle,
-      ruleSummary,
-      rules,
-      usageScenarios,
-      ...(lesson.commonMistakes ? { commonMistakes } : {}),
-      memoryHook,
-    },
-    removed,
+  const { commonMistakes: _originalMistakes, ...lessonWithoutMistakes } = lesson;
+  const candidate: GrammarLesson = {
+    ...lessonWithoutMistakes,
+    ...(objectives.length > 0 ? { objectives } : { objectives: undefined }),
+    subtitle,
+    ruleSummary,
+    rules,
+    usageScenarios,
+    ...(commonMistakes.length > 0 ? { commonMistakes } : {}),
+    memoryHook,
   };
+
+  // Delivery-first не должен означать «отдать объект, который не проходит
+  // собственную схему». После всех удалений проверяем итоговый контракт ещё раз.
+  const parsed = grammarSchema.safeParse(candidate);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return {
+      ok: false,
+      reason: `schema: ${issue?.path.join(".") || "lesson"} — ${issue?.message || "invalid lesson"}`,
+      removed,
+      validRules: rules.length,
+      lesson: candidate,
+    };
+  }
+
+  return { ok: true, lesson: parsed.data, removed };
 }

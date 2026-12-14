@@ -101,6 +101,17 @@ describe("startIntro: успешный путь", () => {
     expect((summary as { text: string }).text).toContain("topic=Present Perfect");
   });
 
+  it("roadmap-intro строится детерминированно без вызова модели", async () => {
+    const chunks = await runStartIntro({
+      topic: "Глагол to be (Present Simple)",
+      unitDescription: "Зачем нужна тема и как она поможет в речи.",
+    });
+    expect(generateTextMock).not.toHaveBeenCalled();
+    expect(textOf(chunks[0])).toContain("Глагол to be (Present Simple)");
+    const summary = chunks[0].parts.find((p) => p.type === "hidden-summary");
+    expect((summary as { text?: string } | undefined)?.text).toContain("deterministic=true");
+  });
+
   it("генерация идёт на локальной модели с temperature 0.2 и темой/целью в промпте", async () => {
     await runStartIntro({
       topic: "Present Simple vs Present Continuous",

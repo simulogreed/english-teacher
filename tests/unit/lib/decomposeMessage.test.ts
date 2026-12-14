@@ -354,6 +354,69 @@ describe("decomposeMessage: карточка книги (startReader)", () => {
     expect(bubbles).toEqual([{ type: "reader-card", result: { failed: true, error: "timeout" } }]);
   });
 
+  it("continueReader: output-available с внутренним tool-startReader даёт reader-card", () => {
+    const bubbles = decomposeMessage(
+      message([
+        {
+          type: "tool-continueReader",
+          state: "output-available",
+          output: {
+            parts: [
+              { type: "text", text: "Глава 2 «The Second Clue» готова." },
+              {
+                type: "tool-startReader",
+                state: "output-available",
+                output: {
+                  readerId: "rid-1",
+                  title: "The Lost Key",
+                  level: "B2",
+                  chapterCount: 8,
+                  continuedChapter: 2,
+                  chapterTitle: "The Second Clue",
+                },
+              },
+              { type: "hidden-summary", text: "[READER: continued=2]" },
+            ],
+          },
+        },
+      ]),
+    );
+
+    expect(bubbles).toEqual([
+      { type: "text", text: "Глава 2 «The Second Clue» готова." },
+      {
+        type: "reader-card",
+        result: {
+          readerId: "rid-1",
+          title: "The Lost Key",
+          level: "B2",
+          chapterCount: 8,
+          continuedChapter: 2,
+          chapterTitle: "The Second Clue",
+        },
+      },
+    ]);
+  });
+
+  it("continueReader в процессе генерации — карточка с mode=continue и названием книги", () => {
+    const bubbles = decomposeMessage(
+      message([
+        {
+          type: "tool-continueReader",
+          state: "input-available",
+          input: { title: "The Lost Key" },
+        },
+      ]),
+    );
+
+    expect(bubbles).toEqual([
+      {
+        type: "reader-card",
+        result: { generating: true, mode: "continue", topic: "The Lost Key" },
+      },
+    ]);
+  });
+
   it("failed-output без parts тоже рендерится error-карточкой", () => {
     const bubbles = decomposeMessage(
       message([
@@ -367,6 +430,73 @@ describe("decomposeMessage: карточка книги (startReader)", () => {
 
     expect(bubbles).toEqual([
       { type: "reader-card", result: { failed: true, error: "Модель недоступна" } },
+    ]);
+  });
+});
+
+describe("decomposeMessage: практический урок", () => {
+  it("рендерит practical card и передаёт фразы в контекст квиза/практик", () => {
+    const message = {
+      id: "mp1",
+      role: "assistant",
+      parts: [
+        {
+          type: "tool-startPracticalLesson",
+          state: "output-available",
+          output: {
+            parts: [
+              { type: "text", text: "Практический урок готов." },
+              {
+                type: "tool-generatePracticalLesson",
+                state: "output-available",
+                output: {
+                  _agent: "practical-agent",
+                  _tool: "generatePracticalLesson",
+                  title: "At the airport",
+                  scenario: { goal: "Зарегистрироваться на рейс" },
+                  keyPhrases: [
+                    {
+                      phrase: "Here is my passport.",
+                      translation: "Вот мой паспорт.",
+                      example: "Here is my passport, please.",
+                    },
+                  ],
+                },
+              },
+              {
+                type: "tool-generateQuiz",
+                state: "output-available",
+                output: {
+                  _agent: "lesson-agent",
+                  _tool: "generateQuiz",
+                  topic: "airport check-in",
+                  level: "A2",
+                  questions: [],
+                },
+              },
+            ],
+          },
+        },
+      ],
+    } as unknown as ChoreographerMessage;
+
+    const bubbles = decomposeMessage(message);
+    expect(
+      bubbles.some((b) => b.type === "lesson-card" && b.toolName === "generatePracticalLesson"),
+    ).toBe(true);
+    const quizBubble = bubbles.find(
+      (b) => b.type === "lesson-card" && b.toolName === "generateQuiz",
+    );
+    expect(quizBubble).toBeDefined();
+    if (quizBubble?.type !== "lesson-card") return;
+    expect(quizBubble.context?.topic).toBe("airport check-in");
+    expect(quizBubble.context?.ruleSummary).toBe("Зарегистрироваться на рейс");
+    expect(quizBubble.context?.words).toEqual([
+      {
+        word: "Here is my passport.",
+        translation: "Вот мой паспорт.",
+        example: "Here is my passport, please.",
+      },
     ]);
   });
 });

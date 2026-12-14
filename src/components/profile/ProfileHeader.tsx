@@ -6,6 +6,8 @@ interface ProfileHeaderProps {
   sinceDate: string;
   lessonsPerWeek: number;
   streakDays: number;
+  /** Личный рекорд серии — high-water mark, не понижается при прерывании серии. */
+  streakRecord: number;
   cefr: ProfileCEFR;
 }
 
@@ -15,6 +17,7 @@ export function ProfileHeader({
   sinceDate,
   lessonsPerWeek,
   streakDays,
+  streakRecord,
   cefr,
 }: ProfileHeaderProps) {
   return (
@@ -59,7 +62,15 @@ export function ProfileHeader({
             </svg>
             <span className="text-[13px] font-medium text-[#412402]">{streakDays} day streak</span>
           </div>
-          <div className="text-[11px] text-[#854F0B]">Personal record!</div>
+          {/* Подпись под серией: личный рекорд показывается реальный.
+              Раньше здесь была зашитая строка «Personal record!» — она
+              показывалась ВСЕГДА, даже когда рекорд был 1 день, а сам
+              streakRecord в UI не выводился нигде. */}
+          <div className="text-[11px] text-[#854F0B]">
+            {streakRecord > streakDays
+              ? `Personal record: ${streakRecord} days`
+              : "Personal record!"}
+          </div>
         </div>
       </div>
 

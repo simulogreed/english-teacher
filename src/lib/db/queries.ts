@@ -9,6 +9,7 @@ import {
   isNotNull,
   isNull,
   like,
+  lt,
   lte,
   or,
   sql,
@@ -48,6 +49,7 @@ import type {
   ReaderWithContent,
 } from "@/types/reader";
 import { tokenize } from "@/lib/reader/lemmatize";
+import { normalizeReaderLevel } from "@/lib/reader/level";
 import type { RoleplayCompletedResponse, RoleplaySession } from "@/types/roleplay";
 import type { VocabEntry, VocabEntryWithProgress, VocabGroup } from "@/types/vocabulary";
 import type {
@@ -56,7 +58,7 @@ import type {
   SpeakingTaskResult,
   WritingTaskResult,
 } from "@/types/toefl";
-import { toValidDate } from "@/lib/dates";
+import { localDateKey, toValidDate } from "@/lib/dates";
 import { isDue, reviewCard, toSrsState, type SrsRating, type SrsState } from "@/lib/srs";
 
 // ─── ЛОКАЛЬНЫЙ ПРОФИЛЬ ───────────────────────────────────────
@@ -79,7 +81,11 @@ export function newId(): string {
 export async function ensureLocalProfile(): Promise<void> {
   await db
     .insert(profiles)
-    .values({ id: LOCAL_USER_ID })
+    // Уровень НЕ задаётся: у схемы дефолт "A1"/"B1", и строка профиля
+    // создаётся до онбординга, когда уровень ещё неизвестен. Значение
+    // "A1" в зеркале читалось бы как «ученик уровня A1», хотя тест ещё
+    // не пройден. До онбординга уровень — null.
+    .values({ id: LOCAL_USER_ID, cefrLevel: null, targetLevel: null })
     .onConflictDoNothing({ target: profiles.id });
 }
 
@@ -88,11 +94,47 @@ export async function getProfileDb(): Promise<typeof profiles.$inferSelect | nul
   return row ?? null;
 }
 
+/**
+ * Сохраняет профиль ученика.
+ *
+ * `profile_data` — полный JSON профиля (источник истины: из него
+ * восстанавливается профиль при старте). Структурированные колонки
+ * (cefr_level, target_level, onboarding_completed, goals, weekly_activity,
+ * stats) — зеркало тех же данных в обычных колонках: по ним проще
+ * смотреть и запрашивать состояние профиля прямо в БД, без разбора JSON.
+ *
+ * Раньше эти колонки не заполнялись вовсе: схема объявляла их, но ни
+ * запись, ни чтение их не трогали, и данные в них расходились с
+ * profile_data (в частности после сброса уровня).
+ */
 export async function upsertProfileDb(profileData: unknown): Promise<void> {
   await ensureLocalProfile();
+
+  // Профиль хранится как JSON-объект; разбираем его, чтобы заполнить
+  // структурированные колонки. Данные могут прийти в любом виде — при
+  // неудаче пишем только profile_data, зеркало обновится при следующей
+  // записи.
+  const data = profileData as {
+    cefr?: { current?: string; target?: string };
+    goals?: unknown;
+    weeklyActivity?: unknown;
+    stats?: unknown;
+    onboardingCompleted?: boolean;
+  } | null;
+
   await db
     .update(profiles)
-    .set({ profileData, updatedAt: new Date().toISOString() })
+    .set({
+      profileData,
+      cefrLevel: data?.cefr?.current ?? null,
+      targetLevel: data?.cefr?.target ?? null,
+      onboardingCompleted: data?.onboardingCompleted === true,
+      goals: data?.goals !== undefined ? JSON.stringify(data.goals) : null,
+      weeklyActivity:
+        data?.weeklyActivity !== undefined ? JSON.stringify(data.weeklyActivity) : null,
+      stats: data?.stats !== undefined ? JSON.stringify(data.stats) : null,
+      updatedAt: new Date().toISOString(),
+    })
     .where(eq(profiles.id, LOCAL_USER_ID));
 }
 
@@ -156,8 +198,40 @@ export async function renameChatDb(chatId: string, title: string): Promise<void>
     .where(eq(chats.id, chatId));
 }
 
+/**
+ * Удаление чата вместе с его событиями ошибок.
+ *
+ * У error_events нет внешнего ключа на chats (ошибки переживают удаление
+ * чата осознанно — трек ошибок нужен для профиля), поэтому при удалении чата
+ * его события оставались сиротами: таблица росла бесконечно, а строки
+ * указывали на несуществующий чат.
+ */
 export async function deleteChatDb(chatId: string): Promise<void> {
   await db.delete(chats).where(eq(chats.id, chatId));
+  await db.delete(errorEvents).where(eq(errorEvents.chatId, chatId));
+}
+
+/**
+ * Обрезка старых событий ошибок.
+ *
+ * Трек ошибок читается только за окно 7 дней (getRecentErrorCategoryStats),
+ * поэтому события старше порога не влияют ни на фокус, ни на UI — но
+ * накапливались в базе без ограничения. Обрезка выполняется при записи новых
+ * событий: дешёвая DELETE в той же транзакции.
+ *
+ * Порог (90 дней) заведомо больше окна трека — запас нужен для того, чтобы
+ * статистика не «прыгала» после обрезки и чтобы история ошибок оставалась
+ * доступной для диагностики.
+ */
+const ERROR_EVENT_RETENTION_DAYS = 90;
+
+/** Удаляет события ошибок старше порога хранения. */
+export async function pruneErrorEvents(
+  now: Date = new Date(),
+  retentionDays = ERROR_EVENT_RETENTION_DAYS,
+): Promise<void> {
+  const cutoff = new Date(now.getTime() - retentionDays * DAY_MS).toISOString();
+  await db.delete(errorEvents).where(lt(errorEvents.createdAt, cutoff));
 }
 
 export async function setChatProjectDb(chatId: string, projectId: string | null): Promise<void> {
@@ -1123,23 +1197,71 @@ export interface ErrorEventInput {
  * одной транзакцией db_run_batch — один IPC-вызов вместо INSERT на событие.
  * Пустой список — no-op: реплика без ошибок ничего не пишет.
  */
+/**
+ * Канонический вид категории ошибки.
+ *
+ * Категория приходит от локальной модели как свободная строка (correctionSchema:
+ * "Short error category label"), и её написание МЕНЯЕТСЯ от вызова к вызову:
+ * "Present Perfect", "present perfect", "Present perfect". Без нормализации
+ * GROUP BY по категории разбивал одну и ту же ошибку на несколько групп, а
+ * индекс idx_error_events_category работал по десяткам разных строк.
+ *
+ * Нормализация: схлопывание пробелов + trim. Регистр НЕ меняется: категория
+ * показывается ученику («Subject-verb agreement»), и приводить её к нижнему
+ * регистру в БД значило бы терять исходную форму модели. Сравнения, где
+ * регистр не важен, выполняются через errKey (см. learnerTrack.ts).
+ */
+export function normalizeErrorCategory(category: string): string {
+  return category.trim().replace(/\s+/g, " ");
+}
+
+/**
+ * Локальная дата последней обрезки событий ошибок (YYYY-MM-DD).
+ *
+ * Модульный уровень: приложение однопользовательское и однопроцессное, так
+ * что достаточно помнить дату в памяти — переживать перезапуск не нужно:
+ * после перезапуска обрезка просто выполнится ещё раз.
+ */
+let lastPruneDate: string | null = null;
+
+/**
+ * Сброс памяти об обрезке — для тестов.
+ *
+ * Обрезка выполняется раз в сутки, и её состояние живёт в модуле: между
+ * тестами одного файла «сегодняшняя» отметка сохранялась, и проверка обрезки
+ * зависела от порядка выполнения. Сброс делает тесты независимыми.
+ */
+export function resetErrorEventPruneState(): void {
+  lastPruneDate = null;
+}
+
 export async function saveErrorEvents(events: ErrorEventInput[]): Promise<void> {
   if (events.length === 0) return;
-  await runDbBatch(
-    events.map((e) =>
-      db
-        .insert(errorEvents)
-        .values({
-          id: newId(),
-          chatId: e.chatId,
-          messageId: e.messageId,
-          category: e.category,
-          wrong: e.wrong,
-          correct: e.correct,
-        })
-        .toSQL(),
-    ),
+  const statements = events.map((e) =>
+    db
+      .insert(errorEvents)
+      .values({
+        id: newId(),
+        chatId: e.chatId,
+        messageId: e.messageId,
+        category: normalizeErrorCategory(e.category),
+        wrong: e.wrong,
+        correct: e.correct,
+      })
+      .toSQL(),
   );
+
+  // Обрезка старых событий — в той же транзакции, что и запись. Запускается
+  // не каждый ход, а раз в сутки (по локальной дате последней обрезки), чтобы
+  // не платить лишний DELETE за каждую реплику.
+  const today = localDateKey();
+  if (lastPruneDate !== today) {
+    lastPruneDate = today;
+    const cutoff = new Date(Date.now() - ERROR_EVENT_RETENTION_DAYS * DAY_MS).toISOString();
+    statements.push(db.delete(errorEvents).where(lt(errorEvents.createdAt, cutoff)).toSQL());
+  }
+
+  await runDbBatch(statements);
 }
 
 /** Частота одной категории ошибок за окно дней + материал для конструкции. */
@@ -1216,7 +1338,9 @@ function mapReader(row: typeof readers.$inferSelect): Reader {
     id: row.id,
     chatId: row.chatId ?? null,
     title: row.title,
-    level: row.level as Reader["level"],
+    // Legacy/битое значение уровня в БД не должно ронять чтение: книга, как и
+    // раньше, открывается на A2, но новые книги идут с полным CEFR A1–C2.
+    level: normalizeReaderLevel(row.level) ?? "A2",
     blurb: row.blurb ?? "",
     people: parseJsonArray<ReaderPerson>(row.people),
     plan: parseJsonObject<ReaderPlan>(row.plan, { chapters: [], people: [] }),
@@ -1445,6 +1569,7 @@ export async function fetchReaderLibraryDb(): Promise<ReaderLibraryItem[]> {
       chapterCount: readers.chapterCount,
       status: readers.status,
       updatedAt: readers.updatedAt,
+      chatId: readers.chatId,
     })
     .from(readers)
     .where(eq(readers.userId, LOCAL_USER_ID))
@@ -1458,5 +1583,6 @@ export async function fetchReaderLibraryDb(): Promise<ReaderLibraryItem[]> {
     chapterCount: row.chapterCount ?? 0,
     status: (row.status as ReaderStatus) ?? "active",
     updatedAt: row.updatedAt ?? "",
+    chatId: row.chatId ?? null,
   }));
 }

@@ -140,7 +140,13 @@ afterEach(() => {
 
 describe("useProfileSync: streak растёт раз в день", () => {
   it("20 вызовов markDayActive за один день поднимают streakDays только на 1", async () => {
-    const api = setup(makeProfile({ streakDays: 3, streakRecord: 5 }));
+    // lastActiveDate — вчера: серия продолжается. У профиля без этого поля
+    // (legacy) серия не продолжается, а начинается заново — см. profileUtils.test.ts.
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const yesterdayKey = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, "0")}-${String(yesterday.getDate()).padStart(2, "0")}`;
+    const api = setup(
+      makeProfile({ streakDays: 3, streakRecord: 5, lastActiveDate: yesterdayKey }),
+    );
 
     await act(async () => {
       for (let i = 0; i < 20; i++) api.sync.markDayActive();
@@ -160,7 +166,10 @@ describe("useProfileSync: streak растёт раз в день", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-03-02T09:00:00"));
 
-    const api = setup(makeProfile({ streakDays: 3, streakRecord: 3 }));
+    // Активен вчера (2026-03-01) — серия продолжается.
+    const api = setup(
+      makeProfile({ streakDays: 3, streakRecord: 3, lastActiveDate: "2026-03-01" }),
+    );
 
     act(() => {
       api.sync.markDayActive();
@@ -203,7 +212,11 @@ describe("useProfileSync: markQuizResult не теряет мутации во �
         }),
     );
 
-    const api = setup(makeProfile({ streakDays: 3, streakRecord: 3 }));
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const yesterdayKey = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, "0")}-${String(yesterday.getDate()).padStart(2, "0")}`;
+    const api = setup(
+      makeProfile({ streakDays: 3, streakRecord: 3, lastActiveDate: yesterdayKey }),
+    );
 
     let done!: Promise<string>;
     act(() => {

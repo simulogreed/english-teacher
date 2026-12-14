@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  inferRoadmapLessonKind,
   normalizeCefrLevel,
   normalizeRoadmap,
   normalizeRoadmapUnits,
@@ -116,6 +117,49 @@ describe("normalizeRoadmapUnits: структура плана (AC-F4-1)", () =>
   });
 });
 
+describe("normalizeRoadmapUnits: формат практических юнитов", () => {
+  it("сохраняет lessonKind от модели", () => {
+    const units = normalizeRoadmapUnits([
+      { title: "Введение", description: "Обзор", type: "intro", suggestedTopics: [] },
+      {
+        title: "At the airport: check-in",
+        description: "Регистрация и вопросы на стойке.",
+        type: "lesson",
+        lessonKind: "practical",
+        suggestedTopics: ["questions with can I", "polite requests"],
+      },
+      {
+        title: "Итоговое повторение",
+        description: "Смешанная практика.",
+        type: "lesson",
+        lessonKind: "review",
+        suggestedTopics: ["airport", "hotel"],
+      },
+    ]);
+    expect(units.map((u) => u.lessonKind)).toEqual(["grammar", "practical", "review"]);
+  });
+
+  it("выводит kind для старых планов: грамматика vs практическая ситуация", () => {
+    expect(inferRoadmapLessonKind({ title: "Present Perfect", type: "lesson" })).toBe("grammar");
+    expect(
+      inferRoadmapLessonKind({
+        title: "At the hotel: requests and problems",
+        description: "Просим другой номер и решаем проблему.",
+        suggestedTopics: ["polite requests", "complaints"],
+        type: "lesson",
+      }),
+    ).toBe("practical");
+    expect(
+      inferRoadmapLessonKind({
+        title: "Final review",
+        description: "Повторяем весь курс.",
+        suggestedTopics: ["mixed practice"],
+        type: "lesson",
+      }),
+    ).toBe("review");
+  });
+});
+
 describe("normalizeRoadmap: CEFR (AC-F4-1)", () => {
   it("приводит cefrLevel к коду CEFR и не оставляет beginner", () => {
     const roadmap = normalizeRoadmap({
@@ -140,5 +184,114 @@ describe("normalizeRoadmap: CEFR (AC-F4-1)", () => {
     expect(toRoadmapLevel(undefined, "B1")).toBe("intermediate");
     expect(toRoadmapLevel(undefined, "C1")).toBe("advanced");
     expect(toRoadmapLevel("advanced", "A2")).toBe("advanced");
+  });
+});
+
+// ─── F8: аудит структуры плана ─────────────────────────────────
+import { auditRoadmapStructure, isGrammarGoal } from "@/lib/roadmapNormalize";
+
+const intro = () => ({ title: "Введение", description: "Обзор", type: "intro" as const, suggestedTopics: [] });
+const practicalLesson = (title: string) => ({
+  title,
+  description: `Ситуация: ${title}`,
+  type: "lesson" as const,
+  lessonKind: "practical" as const,
+  suggestedTopics: ["phrases"],
+});
+const grammarLesson = (title: string) => ({
+  title,
+  description: `Правило: ${title}`,
+  type: "lesson" as const,
+  lessonKind: "grammar" as const,
+  suggestedTopics: ["rule"],
+});
+const reviewLesson = () => ({
+  title: "Повторение",
+  description: "Смешанная практика",
+  type: "lesson" as const,
+  lessonKind: "review" as const,
+  suggestedTopics: ["review"],
+});
+
+describe("auditRoadmapStructure (F8)", () => {
+  it("принимает сбалансированный план практической цели", () => {
+    const issues = auditRoadmapStructure("improve travel skills", [
+      intro(),
+      practicalLesson("At the airport"),
+      practicalLesson("At the hotel"),
+      practicalLesson("Buying tickets"),
+      practicalLesson("Cafe"),
+      reviewLesson(),
+    ]);
+    expect(issues).toEqual([]);
+  });
+
+  it("бракует план без intro, короче 5 юнитов и без практики", () => {
+    const issues = auditRoadmapStructure("improve travel skills", [
+      practicalLesson("At the airport"),
+      practicalLesson("At the hotel"),
+    ]);
+    expect(issues.join(" ")).toContain("intro");
+    expect(issues.join(" ")).toContain("нужно 5–8");
+  });
+
+  it("бракует план, где грамматика занимает больше половины при практической цели", () => {
+    const issues = auditRoadmapStructure("improve travel skills", [
+      intro(),
+      grammarLesson("Present Simple"),
+      grammarLesson("Past Simple"),
+      grammarLesson("Articles"),
+      practicalLesson("At the airport"),
+      reviewLesson(),
+    ]);
+    expect(issues.join(" ")).toContain("больше половины уроков");
+  });
+
+  it("не запрещает грамматику, когда цель сама грамматическая", () => {
+    expect(isGrammarGoal("изучить Present Perfect")).toBe(true);
+    const issues = auditRoadmapStructure("grammar for work: tenses", [
+      intro(),
+      grammarLesson("Present Perfect"),
+      grammarLesson("Past Simple"),
+      grammarLesson("Articles"),
+      reviewLesson(),
+    ]);
+    expect(issues.join(" ")).not.toContain("больше половины");
+  });
+});
+
+describe("normalizeRoadmapUnits: заголовок intro (F8)", () => {
+  it("заменяет служебную метку intro на «Введение»", () => {
+    const units = normalizeRoadmapUnits([
+      { title: "intro", description: "Обзор цели", type: "intro", suggestedTopics: [] },
+      lesson("At the airport", ["check-in"]),
+    ]);
+    expect(units[0].title).toBe("Введение");
+  });
+
+  it("превращает «intro: тема» в «Введение: тема»", () => {
+    const units = normalizeRoadmapUnits([
+      {
+        title: "intro: Обзор путешествий",
+        description: "Обзор цели",
+        type: "intro",
+        suggestedTopics: [],
+      },
+      lesson("At the airport", ["check-in"]),
+    ]);
+    expect(units[0].title).toBe("Введение: Обзор путешествий");
+  });
+
+  it("не трогает осмысленный заголовок intro", () => {
+    const units = normalizeRoadmapUnits([
+      {
+        title: "Ваш план: путешествия",
+        description: "Обзор цели",
+        type: "intro",
+        suggestedTopics: [],
+      },
+      lesson("At the airport", ["check-in"]),
+    ]);
+    expect(units[0].title).toBe("Ваш план: путешествия");
   });
 });

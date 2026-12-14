@@ -15,11 +15,13 @@ interface VocabularyCardProps {
   words: VocabWord[];
   /** Запасной CEFR-уровень из вывода урока; основной — реальный уровень профиля. */
   cefrLevel?: string;
+  /** Словарь прошёл не все проверки качества. */
+  degraded?: boolean;
 }
 
 const FALLBACK_CEFR_LEVEL = "B1";
 
-export function VocabularyCard({ words, cefrLevel }: VocabularyCardProps) {
+export function VocabularyCard({ words, cefrLevel, degraded }: VocabularyCardProps) {
   // Уровень сохранения — реальный уровень студента из профиля
   // (StudentProfileContext, тот же JSON, что и profiles.profile_data), а не
   // колонка profiles.cefr_level, которая никогда не записывается и навсегда
@@ -110,6 +112,14 @@ export function VocabularyCard({ words, cefrLevel }: VocabularyCardProps) {
           </button>
         )}
       </div>
+      {degraded && (
+        <p
+          role="status"
+          className="mb-2 rounded-md border border-[#f0d9a8] bg-[#fff8e8] px-2 py-1.5 text-[10.5px] leading-[1.4] text-[#7a5c00]"
+        >
+          Список слов собран в упрощённом режиме — проверьте переводы перед сохранением.
+        </p>
+      )}
       {failed && (
         <p role="alert" className="text-[10.5px] text-[#e07a7a] -mt-1 mb-1.5">
           Не удалось сохранить — попробуйте ещё раз

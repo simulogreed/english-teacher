@@ -164,7 +164,7 @@ describe("generateChapter: happy path", () => {
       maxOutputTokens?: number;
       frequencyPenalty?: number;
     };
-    expect(textOptions.maxOutputTokens).toBe(1500);
+    expect(textOptions.maxOutputTokens).toBe(1350);
     expect(textOptions.frequencyPenalty).toBe(0.3);
     expect(llmGenerateObjectMock).toHaveBeenCalledTimes(1);
     expect(llmGenerateObjectMock.mock.calls[0][0]).toBe("local");
@@ -182,6 +182,40 @@ describe("generateChapter: happy path", () => {
 
     // JSON-промпт получает уже готовый текст, а не план целиком.
     expect(llmGenerateObjectMock.mock.calls[0][2]).toContain(VALID_TEXT);
+  });
+
+  it("учебный фокус из плана книги сохраняется в следующей главе", async () => {
+    const learningFocus = {
+      currentTopics: ["Present Perfect"],
+      masteredTopics: ["Past Simple"],
+      weakAreas: ["Present Perfect"],
+      goals: ["travel"],
+      activeTargets: ["Present Perfect"],
+      omittedCurrentTopics: 0,
+      omittedMasteredTopics: 0,
+      hasProfile: true,
+    };
+    await generateChapter({
+      reader: makeReader({
+        plan: { chapters: PLAN.chapters, people: PLAN.people, learningFocus },
+      }),
+      previousChapter: PREVIOUS_CHAPTER,
+      chapters: [PREVIOUS_CHAPTER],
+    });
+    const textPrompt = promptOf(0);
+    expect(textPrompt).toContain("## LEARNER CONTEXT");
+    expect(textPrompt).toContain("Present Perfect");
+    expect(textPrompt).toContain("Past Simple");
+  });
+
+  it("книга без learningFocus (legacy) генерируется без блока и не падает", async () => {
+    const result = await generateChapter({
+      reader: makeReader(),
+      previousChapter: PREVIOUS_CHAPTER,
+      chapters: [PREVIOUS_CHAPTER],
+    });
+    expect(result.number).toBe(2);
+    expect(promptOf(0)).not.toContain("## LEARNER CONTEXT");
   });
 
   it("carry-over ≥3 из предыдущего глоссария проходит без repair", async () => {
@@ -296,6 +330,33 @@ describe("generateChapter: repair", () => {
     expect(result.qualityWarnings?.join(" ")).toContain("повторов");
     // repair выполнен ровно один раз.
     expect(generateTextMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("glossary-only провал — repair только JSON, текст не перегенерируется", async () => {
+    const badGlossary = {
+      ...CHAPTER_JSON,
+      glossary: CHAPTER_JSON.glossary.map((entry, index) =>
+        index === 0 ? { ...entry, word: "banana" } : entry,
+      ),
+    };
+    generateTextMock.mockResolvedValue({ text: VALID_TEXT });
+    llmGenerateObjectMock
+      .mockResolvedValueOnce(badGlossary)
+      .mockResolvedValueOnce(CHAPTER_JSON);
+
+    const result = await generateChapter({
+      reader: makeReader(),
+      previousChapter: PREVIOUS_CHAPTER,
+      chapters: [PREVIOUS_CHAPTER],
+    });
+
+    expect(result.text).toBe(VALID_TEXT);
+    expect(generateTextMock).toHaveBeenCalledTimes(1);
+    expect(llmGenerateObjectMock).toHaveBeenCalledTimes(2);
+    const repairPrompt = llmGenerateObjectMock.mock.calls[1][2] as string;
+    expect(repairPrompt).toContain("REPAIR");
+    expect(repairPrompt).toContain("глоссарий");
+    expect(repairPrompt).toContain("banana");
   });
 
   it("evidence-only провал — repair только JSON, текст не перегенерируется", async () => {

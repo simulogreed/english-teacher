@@ -143,6 +143,13 @@ Audio metadata:
 Reference key_points: ${task.key_points.join("; ")}
 Sample answer (4/4): ${task.sample_answer}
 
+SCALE — IMPORTANT:
+- "scores" and "total" are on the ETS 1-4 rubric scale (total = sum of the three, 3-12).
+- "toefl_equivalent" is the TOEFL Speaking section score: an INTEGER from 0 to 30
+  (30 = best, 0 = worst), NOT the 1-4 rubric value. Convert the rubric result to
+  the 0-30 scale yourself: a 4/4 response is roughly 24-30, 3/4 is 17-23,
+  2/4 is 10-16, 1/4 is 0-9.
+
 Score on each dimension (1-4):
 - delivery: pronunciation clarity, pace (WPM), fluency, pausing
 - language_use: grammar accuracy, vocabulary range, sentence variety

@@ -173,7 +173,7 @@ export function AfterReadingSection({
         tabIndex={-1}
         className="text-lg font-semibold text-foreground focus:outline-none"
       >
-        After-reading
+        Задания по книге
       </h3>
       <p className="mt-1 text-sm text-foreground/70">
         Упражнения по всей книге: пропуски, соответствия и обсуждение.
@@ -187,7 +187,7 @@ export function AfterReadingSection({
           role="status"
         >
           <p className="text-sm font-semibold text-success" lang="en">
-            Reader complete
+            Книга прочитана
           </p>
           <p className="mt-1 text-sm text-foreground">
             Книга и упражнения пройдены. Возвращайтесь в чат за новой историей.
@@ -197,7 +197,7 @@ export function AfterReadingSection({
             onClick={onClose}
             className={cn(PRIMARY_BUTTON, "mt-3", FOCUS_RING)}
           >
-            Back to chat
+            Назад в чат
           </button>
         </div>
       ) : generating ? (
@@ -214,7 +214,7 @@ export function AfterReadingSection({
             onClick={onClose}
             className={cn(PRIMARY_BUTTON, "mt-3", FOCUS_RING)}
           >
-            Back to chat
+            Назад в чат
           </button>
         </div>
       ) : !hasExercises ? (
@@ -237,7 +237,7 @@ export function AfterReadingSection({
           </div>
         )
       ) : (
-        <div className="mt-4 flex flex-col gap-6">
+        <div className="mt-4 flex flex-col gap-4">
           {error && (
             <p role="alert" className="rounded-lg bg-danger/5 px-3 py-2 text-sm text-danger">
               {error}
@@ -245,9 +245,17 @@ export function AfterReadingSection({
           )}
 
           {gapFill && (
-            <div>
-              <h4 className={GROUP_TITLE}>Заполните пропуски</h4>
-              <ol className="mt-2 flex flex-col gap-3">
+            <div className="rounded-xl border border-border bg-card p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className={GROUP_TITLE}>Заполните пропуски</h4>
+                <RevealButton
+                  open={revealed.gapFill}
+                  controls={gapFillPanelId}
+                  title="заполните пропуски"
+                  onClick={() => toggle("gapFill")}
+                />
+              </div>
+              <ol className="mt-3 flex flex-col gap-3">
                 {gapFill.payload.items.map((item, index) => {
                   const inputId = `${baseId}-gap-${index}`;
                   const sentenceId = `${inputId}-sentence`;
@@ -276,24 +284,18 @@ export function AfterReadingSection({
                   );
                 })}
               </ol>
-              <div className="mt-2">
-                <RevealButton
-                  open={revealed.gapFill}
-                  controls={gapFillPanelId}
-                  title="заполните пропуски"
-                  onClick={() => toggle("gapFill")}
-                />
+              <div className="mt-3">
                 <div
                   id={gapFillPanelId}
                   hidden={!revealed.gapFill}
-                  className="mt-2 flex flex-col gap-3 rounded-lg bg-secondary p-3"
+                  className="flex flex-col gap-3 rounded-lg bg-secondary p-3"
                 >
                   {gapFill.answerKey.items.map((key, index) => {
                     const correct = matchesAnswer(answers[index] ?? "", key);
                     return (
                       <div key={index}>
                         <p className="text-sm font-medium text-foreground">Пропуск {index + 1}</p>
-                        <p className={cn("text-sm", correct ? "text-success" : "text-foreground")}>
+                        <p className={cn("text-sm", correct ? "text-success" : "text-danger")}>
                           {correct ? "Верно." : "Сверьтесь с ответом."}
                         </p>
                         <p className="text-sm text-foreground">
@@ -305,7 +307,7 @@ export function AfterReadingSection({
                           </p>
                         )}
                         <p className="text-sm text-foreground/70">
-                          Evidence: <span lang="en">{key.evidence}</span>
+                          Подтверждение в тексте: <span lang="en">{key.evidence}</span>
                         </p>
                       </div>
                     );
@@ -316,9 +318,17 @@ export function AfterReadingSection({
           )}
 
           {matching && (
-            <div>
-              <h4 className={GROUP_TITLE}>Соответствия</h4>
-              <ul className="mt-2 flex flex-col gap-3">
+            <div className="rounded-xl border border-border bg-card p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className={GROUP_TITLE}>Соответствия</h4>
+                <RevealButton
+                  open={revealed.matching}
+                  controls={matchingPanelId}
+                  title="соответствия"
+                  onClick={() => toggle("matching")}
+                />
+              </div>
+              <ul className="mt-3 flex flex-col gap-3">
                 {matching.payload.left.map((left, index) => {
                   const selectId = `${baseId}-match-${index}`;
                   return (
@@ -348,31 +358,25 @@ export function AfterReadingSection({
                   );
                 })}
               </ul>
-              <div className="mt-2">
-                <RevealButton
-                  open={revealed.matching}
-                  controls={matchingPanelId}
-                  title="соответствия"
-                  onClick={() => toggle("matching")}
-                />
+              <div className="mt-3">
                 <div
                   id={matchingPanelId}
                   hidden={!revealed.matching}
-                  className="mt-2 flex flex-col gap-3 rounded-lg bg-secondary p-3"
+                  className="flex flex-col gap-3 rounded-lg bg-secondary p-3"
                 >
                   {matching.answerKey.pairs.map((pair, index) => {
                     const selected = choices[index] ?? "";
                     const correct = selected === pair.right;
                     return (
                       <div key={`${pair.left}-${index}`}>
-                        <p className={cn("text-sm", correct ? "text-success" : "text-foreground")}>
+                        <p className={cn("text-sm", correct ? "text-success" : "text-danger")}>
                           {correct ? "Верно." : "Сверьтесь с ответом."}
                         </p>
                         <p className="text-sm text-foreground">
                           <span lang="en">{pair.left}</span> → <span lang="en">{pair.right}</span>
                         </p>
                         <p className="text-sm text-foreground/70">
-                          Evidence: <span lang="en">{pair.evidence}</span>
+                          Подтверждение в тексте: <span lang="en">{pair.evidence}</span>
                         </p>
                       </div>
                     );
@@ -383,9 +387,17 @@ export function AfterReadingSection({
           )}
 
           {discussion && (
-            <div>
-              <h4 className={GROUP_TITLE}>Обсуждение</h4>
-              <div className="mt-2 flex flex-col gap-3">
+            <div className="rounded-xl border border-border bg-card p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className={GROUP_TITLE}>Обсуждение</h4>
+                <RevealButton
+                  open={revealed.discussion}
+                  controls={discussionPanelId}
+                  title="обсуждение"
+                  onClick={() => toggle("discussion")}
+                />
+              </div>
+              <div className="mt-3 flex flex-col gap-3">
                 {discussion.payload.prompts.map((prompt, index) => {
                   const textareaId = `${baseId}-discussion-${index}`;
                   return (
@@ -414,17 +426,11 @@ export function AfterReadingSection({
                   );
                 })}
               </div>
-              <div className="mt-2">
-                <RevealButton
-                  open={revealed.discussion}
-                  controls={discussionPanelId}
-                  title="обсуждение"
-                  onClick={() => toggle("discussion")}
-                />
+              <div className="mt-3">
                 <div
                   id={discussionPanelId}
                   hidden={!revealed.discussion}
-                  className="mt-2 flex flex-col gap-3 rounded-lg bg-secondary p-3"
+                  className="flex flex-col gap-3 rounded-lg bg-secondary p-3"
                 >
                   {discussion.answerKey.samples.map((sample, index) => (
                     <div key={index}>
@@ -432,7 +438,7 @@ export function AfterReadingSection({
                         Пример ответа: <span lang="en">{sample.answer}</span>
                       </p>
                       <p className="text-sm text-foreground/70">
-                        Evidence: <span lang="en">{sample.evidence}</span>
+                        Подтверждение в тексте: <span lang="en">{sample.evidence}</span>
                       </p>
                     </div>
                   ))}

@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { ExamDashboard } from "@/components/exam/ExamDashboard";
 import { llmGenerateObject } from "@/lib/llm/client";
+import { buildPassage } from "@/lib/exam/passageBuilder";
+import { buildListeningBlock } from "@/lib/exam/listeningBuilder";
 import { createExamSession, listExamSessions, updateExamResults } from "@/lib/db";
 import { logger } from "@/lib/logger";
 
@@ -10,6 +12,8 @@ vi.mock("@/contexts/ModelContext", () => ({
 }));
 
 vi.mock("@/lib/llm/client", () => ({ llmGenerateObject: vi.fn() }));
+vi.mock("@/lib/exam/passageBuilder", () => ({ buildPassage: vi.fn() }));
+vi.mock("@/lib/exam/listeningBuilder", () => ({ buildListeningBlock: vi.fn() }));
 
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -29,13 +33,18 @@ vi.mock("@/components/exam/TOEFLTestScreen", () => ({
     onExit,
   }: {
     test: { passages: unknown[] };
-    onComplete?: (answers: Record<number, string | string[]>) => void;
+    onComplete?: (
+      answers: Record<number, string | string[]>,
+      lastPassageIndex?: number,
+    ) => void;
     listeningBlocks?: unknown[];
     onExit: () => void;
   }) => (
     <div>
       <span>{`MOCK-READING passages:${test.passages.length}`}</span>
-      {onComplete && <button onClick={() => onComplete({ 0: "A", 10: "A" })}>reading-done</button>}
+      {onComplete && (
+        <button onClick={() => onComplete({ 0: "A", 1: "A" }, 0)}>reading-done</button>
+      )}
       {listeningBlocks && <button onClick={onExit}>exam-done</button>}
     </div>
   ),
@@ -129,18 +138,32 @@ type Handlers = Record<
   () => Promise<unknown>
 >;
 
-/** Ответы выдаются по содержанию промпта (buildPrompt/buildListeningPrompt). */
+/**
+ * Ответы выдаются по содержанию промпта.
+ *
+ * Материал Reading и Listening собирается из двух запросов
+ * (см. src/lib/exam/passageBuilder.ts и listeningBuilder.ts), поэтому
+ * мокируются именно эти сборщики, а не llmGenerateObject.
+ */
 function installGeneration(handlers: Handlers) {
-  vi.mocked(llmGenerateObject).mockImplementation(((
+  vi.mocked(buildPassage).mockImplementation(((
     _model: string,
-    _schema: string,
-    prompt: string,
+    _level: string,
+    passageNum: number,
   ) => {
-    if (prompt.includes("PASSAGE 1")) return handlers.passage1();
-    if (prompt.includes("PASSAGE 2")) return handlers.passage2();
-    if (prompt.includes("Listening conversation")) return handlers.conversation();
-    if (prompt.includes("the history of photography")) return handlers.lecture1();
-    return handlers.lecture2();
+    if (passageNum === 1) return handlers.passage1() as never;
+    return handlers.passage2() as never;
+  }) as never);
+
+  vi.mocked(buildListeningBlock).mockImplementation(((
+    _model: string,
+    _level: string,
+    blockType: "lecture" | "conversation",
+    topic: string,
+  ) => {
+    if (blockType === "conversation") return handlers.conversation() as never;
+    if (topic === "the history of photography") return handlers.lecture1() as never;
+    return handlers.lecture2() as never;
   }) as never);
 }
 
@@ -171,6 +194,8 @@ async function startExam() {
 
 beforeEach(() => {
   vi.mocked(llmGenerateObject).mockReset();
+  vi.mocked(buildPassage).mockReset();
+  vi.mocked(buildListeningBlock).mockReset();
   vi.mocked(createExamSession).mockResolvedValue({ id: "sess-1" } as never);
   vi.mocked(listExamSessions).mockResolvedValue([] as never);
   vi.mocked(updateExamResults).mockReset();
@@ -195,9 +220,9 @@ describe("ExamDashboard generation", () => {
     await startExam();
 
     // Reading открывается с первым пассажем, второй ещё в генерации,
-    // и в полёте ровно два запроса — не пять параллельно.
+    // и в полёте ровно две сборки — не пять параллельно.
     await screen.findByText("MOCK-READING passages:1");
-    expect(llmGenerateObject).toHaveBeenCalledTimes(2);
+    expect(buildPassage).toHaveBeenCalledTimes(2);
 
     p2.resolve(PASSAGE_2);
     await screen.findByText("MOCK-READING passages:2");
@@ -228,9 +253,9 @@ describe("ExamDashboard generation", () => {
     expect(screen.queryByText(/MOCK-LISTENING/)).not.toBeInTheDocument();
 
     l1.resolve(LECTURE_1);
-    await waitFor(() => expect(llmGenerateObject).toHaveBeenCalledTimes(4));
+    await waitFor(() => expect(buildListeningBlock).toHaveBeenCalledTimes(1));
     l2.resolve(LECTURE_2);
-    await waitFor(() => expect(llmGenerateObject).toHaveBeenCalledTimes(5));
+    await waitFor(() => expect(buildListeningBlock).toHaveBeenCalledTimes(2));
     expect(screen.queryByText(/MOCK-LISTENING/)).not.toBeInTheDocument();
 
     // Третий блок дописывается в слот — экран сам сменяется секцией.
@@ -301,7 +326,7 @@ describe("ExamDashboard scoring", () => {
       expect(updateExamResults).toHaveBeenCalledWith(
         expect.objectContaining({
           id: "sess-1",
-          readingAnswers: { 0: "A", 10: "A" },
+          readingAnswers: { 0: "A", 1: "A" },
           readingScore: 2,
           readingTotal: 2,
           listeningScore: 0,

@@ -108,7 +108,7 @@ describe("AfterReadingSection: состояния", () => {
     expect(props.onGenerate).toHaveBeenCalledTimes(1);
   });
 
-  it("битый payload — alert и Back to chat, без кнопки генерации", async () => {
+  it("битый payload — alert и Назад в чат, без кнопки генерации", async () => {
     const user = userEvent.setup();
     const props = renderSection({
       exercises: [{ ...EXERCISES[0], payload: {}, answerKey: {} }],
@@ -118,7 +118,7 @@ describe("AfterReadingSection: состояния", () => {
     expect(screen.queryByRole("button", { name: "Сгенерировать упражнения" })).toBeNull();
     expect(props.onGenerate).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole("button", { name: "Back to chat" }));
+    await user.click(screen.getByRole("button", { name: "Назад в чат" }));
     expect(props.onClose).toHaveBeenCalledTimes(1);
   });
 
@@ -130,12 +130,12 @@ describe("AfterReadingSection: состояния", () => {
     expect(props.onGenerate).toHaveBeenCalledTimes(1);
   });
 
-  it("completed — Reader complete и Back to chat", async () => {
+  it("completed — Книга прочитана и Назад в чат", async () => {
     const user = userEvent.setup();
     const props = renderSection({ completed: true });
 
-    expect(screen.getByRole("status")).toHaveTextContent("Reader complete");
-    await user.click(screen.getByRole("button", { name: "Back to chat" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Книга прочитана");
+    await user.click(screen.getByRole("button", { name: "Назад в чат" }));
     expect(props.onClose).toHaveBeenCalledTimes(1);
   });
 
@@ -153,7 +153,7 @@ describe("AfterReadingSection: состояния", () => {
     expect(screen.getByRole("status")).toHaveFocus();
 
     rerender(<AfterReadingSection {...props} completed={false} />);
-    expect(screen.queryByText("Reader complete")).toBeNull();
+    expect(screen.queryByText("Книга прочитана")).toBeNull();
 
     rerender(<AfterReadingSection {...props} completed />);
     expect(screen.getByRole("status")).toHaveFocus();
@@ -167,6 +167,19 @@ describe("AfterReadingSection: упражнения и reveal", () => {
     expect(screen.getByRole("heading", { name: "Заполните пропуски" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Соответствия" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Обсуждение" })).toBeInTheDocument();
+
+    // Каждая группа — карточка с кнопкой reveal в шапке рядом с заголовком.
+    for (const title of ["Заполните пропуски", "Соответствия", "Обсуждение"]) {
+      const heading = screen.getByRole("heading", { name: title });
+      const headerRow = heading.parentElement;
+      const card = headerRow?.parentElement;
+      expect(card?.className).toContain("border-border");
+      expect(card?.className).toContain("bg-card");
+      // Кнопка reveal — в той же строке шапки, что и заголовок группы.
+      const reveal = headerRow?.querySelector("button");
+      expect(reveal).not.toBeNull();
+      expect(reveal?.getAttribute("aria-label")).toMatch(/ответы/);
+    }
 
     expect(screen.getAllByRole("textbox")).toHaveLength(6); // 4 gap-fill + 2 discussion
     expect(screen.getAllByRole("combobox")).toHaveLength(4);
@@ -311,7 +324,7 @@ describe("AfterReadingSection: a11y и токены", () => {
       />,
     );
 
-    expect(screen.getByRole("heading", { name: "After-reading" })).toHaveFocus();
+    expect(screen.getByRole("heading", { name: "Задания по книге" })).toHaveFocus();
     expect(screen.getByText("Anna read the ___.")).toHaveAttribute("lang", "en");
     expect(screen.getByText("Why did Anna read the letter twice?")).toHaveAttribute("lang", "en");
     expect(screen.getByRole("combobox", { name: "Anna" })).toBeInTheDocument();

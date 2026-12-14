@@ -3,7 +3,7 @@
   "name": "E2E Student",
   "initials": "ES",
   "gender": "unspecified",
-  "sinceDate": "October 2026",
+  "sinceDate": "December 2026",
   "lessonsPerWeek": 3,
   "streakDays": 0,
   "streakRecord": 0,
@@ -23,38 +23,38 @@
   },
   "weeklyActivity": [
     {
-      "date": "2026-10-17",
-      "label": "Sat",
-      "status": "future"
-    },
-    {
-      "date": "2026-10-18",
-      "label": "Sun",
-      "status": "future"
-    },
-    {
-      "date": "2026-10-19",
+      "date": "2026-12-07",
       "label": "Mon",
-      "status": "future"
+      "status": "missed"
     },
     {
-      "date": "2026-10-20",
+      "date": "2026-12-08",
       "label": "Tue",
-      "status": "future"
+      "status": "missed"
     },
     {
-      "date": "2026-10-21",
+      "date": "2026-12-09",
       "label": "Wed",
-      "status": "future"
+      "status": "missed"
     },
     {
-      "date": "2026-10-22",
+      "date": "2026-12-10",
       "label": "Thu",
-      "status": "future"
+      "status": "missed"
     },
     {
-      "date": "2026-10-23",
+      "date": "2026-12-11",
       "label": "Fri",
+      "status": "missed"
+    },
+    {
+      "date": "2026-12-12",
+      "label": "Sat",
+      "status": "missed"
+    },
+    {
+      "date": "2026-12-13",
+      "label": "Sun",
       "status": "today"
     }
   ],
@@ -347,7 +347,7 @@
           "tip": []
         },
         {
-          "name": "Счисляемые и несчисляемые существительные",
+          "name": "Исчисляемые и неисчисляемые существительные",
           "description": "Разграничение; употребление a/an только с исчисляемыми; some/any/much/many/a lot of",
           "status": "done",
           "comment": "",

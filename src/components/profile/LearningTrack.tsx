@@ -4,11 +4,13 @@ import { logger } from "@/lib/logger";
 import {
   buildFocusItems,
   buildFocusPrompt,
+  FOCUS_LIMIT,
   FOCUS_VISIBLE,
   RECALL_VISIBLE,
   type FocusItem,
 } from "@/lib/learningTrack";
 import type { GrammarLevel } from "@/types/student-profile";
+import type { ReleasedFocus } from "@/types/learner-track";
 import { cn } from "@/lib/utils";
 
 /** Реплика тьютору из состояния «первый день» — трек ещё пуст. */
@@ -45,6 +47,12 @@ function Chevron() {
 
 interface LearningTrackProps {
   grammarPath: GrammarLevel[];
+  /**
+   * Категория, снятая из фокуса профиля (гистерезис). Пока новых ошибок не
+   * стало больше, в треке она не показывается — иначе UI противоречил бы
+   * профилю (фокус снят, а трек предлагает потренировать то же самое).
+   */
+  releasedFocus?: ReleasedFocus | null;
   /** Идёт генерация ответа тьютора — строки фокуса недоступны (disabled). */
   busy?: boolean;
   onRecommendationClick: (prompt: string) => void;
@@ -58,6 +66,7 @@ interface LearningTrackProps {
  */
 export function LearningTrack({
   grammarPath,
+  releasedFocus = null,
   busy = false,
   onRecommendationClick,
 }: LearningTrackProps) {
@@ -70,8 +79,16 @@ export function LearningTrack({
 
   // grammarPath меняет идентичность вместе с профилем — в зависимость эффекта
   // он не идёт, иначе перезагрузка блока зациклилась бы на каждом рендере.
+  //
+  // Значения обновляются в ЭФФЕКТЕ, а не во время рендера: запись в ref прямо
+  // в теле компонента — нарушение правил React (render должен быть чистым),
+  // на которое указывает eslint-plugin-react-hooks (правило react-hooks/refs).
   const grammarPathRef = useRef(grammarPath);
-  grammarPathRef.current = grammarPath;
+  const releasedFocusRef = useRef(releasedFocus);
+  useEffect(() => {
+    grammarPathRef.current = grammarPath;
+    releasedFocusRef.current = releasedFocus;
+  });
 
   useEffect(() => {
     let alive = true;
@@ -83,7 +100,9 @@ export function LearningTrack({
     ])
       .then(([stats, dueWords, due]) => {
         if (!alive) return;
-        setItems(buildFocusItems(stats, grammarPathRef.current));
+        setItems(
+          buildFocusItems(stats, grammarPathRef.current, FOCUS_LIMIT, releasedFocusRef.current),
+        );
         setWords(dueWords.map((w) => w.word).filter(Boolean));
         setDueTotal(due);
         setStatus("ready");

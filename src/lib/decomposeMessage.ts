@@ -52,17 +52,25 @@ export interface StartReaderOutput {
   readerId?: string;
   title?: string;
   level?: string;
+  /** Откуда взят уровень: профиль, явная просьба, ±1-зажим или fallback. */
+  levelSource?: string;
+  requestedLevel?: string;
+  /** Учебный фокус книги (темы в работе/освоенные/слабые места). */
+  learningFocus?: unknown;
   chapterCount?: number;
   firstChapterNumber?: number;
   plan?: unknown;
   glossary?: unknown;
   questions?: unknown;
+  /** Номер только что сгенерированной следующей главы (continueReader). */
+  continuedChapter?: number;
+  chapterTitle?: string;
   failed?: boolean;
   error?: string;
 }
 
 export type ReaderCardResult =
-  | { generating: true; topic?: string; level?: string }
+  | { generating: true; topic?: string; level?: string; mode?: "new" | "continue" }
   | { failed: true; error: string }
   | StartReaderOutput;
 
@@ -76,6 +84,7 @@ export type VirtualBubble =
 
 const DELEGATION_TOOL_TYPES = [
   "tool-startLesson",
+  "tool-startPracticalLesson",
   "tool-startGrammar",
   "tool-startVocabulary",
   "tool-startQuiz",
@@ -84,10 +93,12 @@ const DELEGATION_TOOL_TYPES = [
   "tool-chat",
   "tool-startRoleplay",
   "tool-startReader",
+  "tool-continueReader",
 ];
 
 const LESSON_TOOL_RESULT_TYPES = [
   "tool-generateGrammarLesson",
+  "tool-generatePracticalLesson",
   "tool-generateVocabulary",
   "tool-generateQuiz",
   "tool-generateRoadmap",
@@ -109,18 +120,23 @@ export function decomposeMessage(message: ChoreographerMessage): VirtualBubble[]
   for (const part of message.parts) {
     const partRecord = part as Record<string, unknown>;
 
-    // startReader в процессе генерации: карточка-скелет без кнопок.
-    if (part.type === "tool-startReader") {
+    // startReader/continueReader в процессе генерации: карточка-скелет без кнопок.
+    if (part.type === "tool-startReader" || part.type === "tool-continueReader") {
       const state = partRecord.state;
+      const continuing = part.type === "tool-continueReader";
       if (state === "input-streaming" || state === "input-available") {
         hasDelegation = true;
-        const input = partRecord.input as { topic?: unknown; level?: unknown } | undefined;
+        const input = partRecord.input as
+          | { topic?: unknown; level?: unknown; title?: unknown }
+          | undefined;
+        const topic = continuing ? input?.title : input?.topic;
         bubbles.push({
           type: "reader-card",
           result: {
             generating: true,
-            ...(typeof input?.topic === "string" ? { topic: input.topic } : {}),
-            ...(typeof input?.level === "string" ? { level: input.level } : {}),
+            ...(continuing ? { mode: "continue" as const } : {}),
+            ...(typeof topic === "string" ? { topic } : {}),
+            ...(!continuing && typeof input?.level === "string" ? { level: input.level } : {}),
           },
         });
         continue;
@@ -157,6 +173,25 @@ export function decomposeMessage(message: ChoreographerMessage): VirtualBubble[]
               ...lessonContext,
               grammarTitle: typeof data.title === "string" ? data.title : undefined,
               ruleSummary: typeof data.ruleSummary === "string" ? data.ruleSummary : undefined,
+            };
+          }
+          if (subPartType === "tool-generatePracticalLesson") {
+            const scenario = data.scenario as Record<string, unknown> | undefined;
+            const phrases = Array.isArray(data.keyPhrases)
+              ? (data.keyPhrases as Array<Record<string, unknown>>)
+              : [];
+            lessonContext = {
+              ...lessonContext,
+              grammarTitle: typeof data.title === "string" ? data.title : undefined,
+              ruleSummary:
+                scenario && typeof scenario.goal === "string" ? scenario.goal : undefined,
+              words: phrases
+                .filter((item) => typeof item.phrase === "string")
+                .map((item) => ({
+                  word: String(item.phrase),
+                  translation: typeof item.translation === "string" ? item.translation : "",
+                  ...(typeof item.example === "string" ? { example: item.example } : {}),
+                })),
             };
           }
           if (subPartType === "tool-generateVocabulary" && Array.isArray(data.words)) {
@@ -263,7 +298,10 @@ export function decomposeMessage(message: ChoreographerMessage): VirtualBubble[]
             result: data,
           });
         }
-      } else if (part.type === "tool-startReader" && output) {
+      } else if (
+        (part.type === "tool-startReader" || part.type === "tool-continueReader") &&
+        output
+      ) {
         // failed-output без `parts` (F3 сейчас всегда шлёт parts, но контракт
         // карточки не должен зависеть от этого): показываем карточку ошибки.
         const readerOutput = output as StartReaderOutput;

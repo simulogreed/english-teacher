@@ -119,11 +119,25 @@ export function useProfileSync({ profile, updateProfile, modelId }: UseProfileSy
       // за сданное прохождение: сюда же приходят и проваленные попытки, иначе
       // каждая неудача с перезапуском раздувала бы streakDays/totalHours.
       // accuracy логично обновлять по любой завершённой попытке.
+      //
+      // Знаменатель среднего — число ЗАВЕРШЁННЫХ ПОПЫТОК, а не число освоенных
+      // тем. Раньше знаменателем был cefr.completedTopics, который растёт
+      // только при успехе: провалы «съедали» точку один раз и переставали
+      // влиять (3 успеха + 5 провалов → accuracy падала до 20 и дальше не
+      // менялась). Теперь каждая попытка учитывается.
       const prevAccuracy = p.stats.accuracy;
-      const totalQuizzes = Math.max(p.cefr.completedTopics, 1);
+      // Знаменатель среднего — число завершённых попыток.
+      //
+      // У legacy-профилей поля quizAttempts нет: у них известно только число
+      // освоенных тем (completedTopics), и оно использовалось как приближение
+      // к числу попыток. Берём его как стартовое значение, чтобы НЕ обнулять
+      // накопленную точность, и дальше считаем попытки точно.
+      const prevAttempts = p.stats.quizAttempts ?? Math.max(p.cefr.completedTopics, 0);
+      const totalQuizzes = Math.max(prevAttempts, 1);
       const newAccuracy = Math.round(
         (prevAccuracy * totalQuizzes + scorePercent) / (totalQuizzes + 1),
       );
+      const quizAttempts = prevAttempts + 1;
 
       const recommendations = generateRecommendations(newPath);
 
@@ -144,6 +158,7 @@ export function useProfileSync({ profile, updateProfile, modelId }: UseProfileSy
         stats: {
           ...p.stats,
           accuracy: newAccuracy,
+          quizAttempts,
           totalHours: p.stats.totalHours + (isPassed ? 0.5 : 0),
         },
         recommendations,
@@ -181,17 +196,27 @@ export function useProfileSync({ profile, updateProfile, modelId }: UseProfileSy
       const level = newPath[match.levelIndex];
       level.done = level.topics.filter((t) => t.status === "done").length;
 
+      // Переход на следующий уровень: завершённый уровень становится "done",
+      // следующий — "current".
+      //
+      // Раньше старый уровень ОСТАВАЛСЯ "current", и в пути оказывалось два
+      // текущих уровня сразу. Из-за этого findIndex(state === "current")
+      // находил завершённый (первый по порядку), а не новый:
+      //  - cefr.progress залипал на 100% и не сбрасывался для нового уровня;
+      //  - GrammarPath раскрывал завершённый уровень вместо текущего;
+      //  - topicMatcher давал бонус «current» сразу двум уровням.
       if (level.done === level.total && level.state === "current") {
+        level.state = "done";
         const nextLevel = newPath[match.levelIndex + 1];
         if (nextLevel && nextLevel.state === "upcoming") {
           nextLevel.state = "current";
         }
       }
 
-      const currentLevelIdx = newPath.findIndex((l) => l.state === "current");
-      const currentLevel2 = newPath[Math.max(currentLevelIdx, 0)];
+      // Прогресс уровня: считаем по уровню, который реально текущий.
+      const currentLevel2 = newPath.find((l) => l.state === "current");
       const progress =
-        currentLevel2.total > 0
+        currentLevel2 && currentLevel2.total > 0
           ? Math.round(
               (currentLevel2.topics.filter((t) => t.status === "done").length /
                 currentLevel2.total) *
@@ -268,6 +293,7 @@ export function useProfileSync({ profile, updateProfile, modelId }: UseProfileSy
     const p = profileRef.current;
     const weakAreas: string[] = [];
     const currentTopicsInProgress: string[] = [];
+    const completedTopics: string[] = [];
 
     for (const level of p.grammarPath) {
       if (level.state !== "current" && level.state !== "done") continue;
@@ -275,6 +301,8 @@ export function useProfileSync({ profile, updateProfile, modelId }: UseProfileSy
         if (topic.status === "prog") {
           currentTopicsInProgress.push(topic.name);
           weakAreas.push(...topic.weak);
+        } else if (topic.status === "done") {
+          completedTopics.push(topic.name);
         }
       }
     }
@@ -284,6 +312,7 @@ export function useProfileSync({ profile, updateProfile, modelId }: UseProfileSy
       gender: p.gender,
       weakAreas: weakAreas.slice(0, 5),
       currentTopicsInProgress,
+      completedTopics,
       goals: p.goals.map((g) => g.name),
       // Состояние фокуса живёт в профиле: единственный синхронный персистентный
       // источник на момент сборки промпта (learner-дополнение из БД асинхронно,

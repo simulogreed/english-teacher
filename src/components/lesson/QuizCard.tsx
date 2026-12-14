@@ -12,6 +12,11 @@ interface QuizCardProps {
   onAdvance: () => void;
   onRetry: () => void;
   onComplete: () => void;
+  /**
+   * «Продолжить →» активного квиза в roadmap-юните: закрыть юнит и открыть
+   * следующий. Для исторической карточки не передаётся — там только результат.
+   */
+  onContinueLesson?: () => void;
   /** Внутри PracticeHub: без собственной рамки/фона и метки-тега. */
   embedded?: boolean;
 }
@@ -25,6 +30,7 @@ export function QuizCard({
   onAdvance,
   onRetry,
   onComplete,
+  onContinueLesson,
   embedded = false,
 }: QuizCardProps) {
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
@@ -104,12 +110,21 @@ export function QuizCard({
             {retryCount > 0 && <span className="text-[#aaa]"> (попытка {retryCount + 1})</span>}
           </div>
           {isPassed ? (
-            <button
-              onClick={onComplete}
-              className="bg-[#1a1a1a] text-white border-none rounded-lg py-2 px-4 text-[13px] cursor-pointer font-[inherit]"
-            >
-              Продолжить →
-            </button>
+            // Кнопка только у активного квиза: историческая карточка показывает
+            // результат без действий (как и проваленная), иначе «Продолжить»
+            // на старом квизе мог бы продвинуть текущий юнит плана.
+            isActiveQuiz && (
+              <button
+                onClick={() => {
+                  // Активный квиз roadmap-юнита: «Продолжить» = следующий юнит.
+                  if (onContinueLesson) onContinueLesson();
+                  else onComplete();
+                }}
+                className="bg-[#1a1a1a] text-white border-none rounded-lg py-2 px-4 text-[13px] cursor-pointer font-[inherit]"
+              >
+                Продолжить →
+              </button>
+            )
           ) : (
             // Перезапуск — только для активного квиза: он сбрасывает прогресс
             // именно этого квиза. Для исторической карточки (другой, уже

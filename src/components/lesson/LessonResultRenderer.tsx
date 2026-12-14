@@ -1,4 +1,5 @@
 import { GrammarLessonCard } from "./GrammarLessonCard";
+import { PracticalLessonCard, type PracticalLessonData } from "./PracticalLessonCard";
 import { VocabularyCard } from "./VocabularyCard";
 import { PracticeHub } from "./practice/PracticeHub";
 import { RoadmapCard } from "./RoadmapCard";
@@ -13,6 +14,7 @@ interface GrammarData {
   _tool?: string;
   title: string;
   subtitle: string;
+  objectives?: string[];
   ruleSummary: string;
   rules: {
     label: string;
@@ -32,6 +34,7 @@ interface GrammarData {
     why: string;
   }[];
   memoryHook: string;
+  degraded?: boolean;
 }
 
 interface VocabData {
@@ -41,6 +44,7 @@ interface VocabData {
     translation: string;
     example: string;
   }[];
+  degraded?: boolean;
 }
 
 interface QuizData {
@@ -67,6 +71,8 @@ interface LessonResultRendererProps {
   onQuizAdvance: () => void;
   onQuizRetry: () => void;
   onQuizComplete: () => void;
+  /** Активный квиз: «Продолжить →» открывает следующий юнит плана. */
+  onContinueLesson?: () => void;
 }
 
 export function LessonResultRenderer({
@@ -78,6 +84,7 @@ export function LessonResultRenderer({
   onQuizAdvance,
   onQuizRetry,
   onQuizComplete,
+  onContinueLesson,
 }: LessonResultRendererProps) {
   return (
     <div className="flex flex-col gap-4 w-full">
@@ -86,6 +93,13 @@ export function LessonResultRenderer({
           case "generateGrammarLesson": {
             const { _agent, _tool, ...grammarData } = part.result as GrammarData;
             return <GrammarLessonCard key={i} {...grammarData} />;
+          }
+          case "generatePracticalLesson": {
+            const { _agent, _tool, ...practicalData } = part.result as PracticalLessonData & {
+              _agent?: string;
+              _tool?: string;
+            };
+            return <PracticalLessonCard key={i} {...practicalData} />;
           }
           case "generateVocabulary":
             return <VocabularyCard key={i} {...(part.result as VocabData)} />;
@@ -103,6 +117,7 @@ export function LessonResultRenderer({
                 onQuizAdvance={onQuizAdvance}
                 onQuizRetry={onQuizRetry}
                 onQuizComplete={onQuizComplete}
+                onContinueLesson={onContinueLesson}
               />
             );
           case "generateRoadmap":

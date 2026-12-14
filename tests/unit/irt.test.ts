@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  THETA_PRIOR,
   irtProbability,
   initIRTState,
   selectNextQuestion,
@@ -42,9 +43,19 @@ describe("IRT Algorithm", () => {
   });
 
   describe("initIRTState", () => {
-    it("should initialize state with default theta of -2.0", () => {
+    it("should initialize state with the neutral prior theta", () => {
+      // Старт — априор «середний ученик» (граница A2/B1), а не -2.0 (A1).
+      // При априоре A1 первый вопрос всегда самый лёгкий, и сильный ученик
+      // на старте получал вопросы не своего уровня.
       const state = initIRTState();
-      expect(state.theta).toBe(-2.0);
+      expect(state.theta).toBe(THETA_PRIOR);
+      expect(state.theta).toBeCloseTo(-0.5, 5);
+    });
+
+    it("should start with an empty response list", () => {
+      // Оценка пересчитывается по списку ответов (MLE), на старте он пуст.
+      const state = initIRTState();
+      expect(state.responses).toEqual([]);
     });
 
     it("should initialize with infinite standard error", () => {
@@ -67,7 +78,7 @@ describe("IRT Algorithm", () => {
 
     it("should initialize thetaHistory with initial theta", () => {
       const state = initIRTState();
-      expect(state.thetaHistory).toEqual([-2.0]);
+      expect(state.thetaHistory).toEqual([THETA_PRIOR]);
     });
   });
 
@@ -88,11 +99,22 @@ describe("IRT Algorithm", () => {
       expect(result).toBeNull();
     });
 
-    it("should select question closest to current theta", () => {
+    it("should select question whose success probability is closest to 50%", () => {
+      // Выбор идёт по ЦЕЛЕВОЙ вероятности ответа (≈0.5), а не по близости
+      // сложности: при theta = -1.5 это вопрос с b около -1.5, то есть "2"
+      // (b=-1), а не "1" (b=-2). Близость по b выбирала самый лёгкий вопрос
+      // при низкой оценке, и ученик «застревал» на уровне A1.
       const state = initIRTState();
       state.theta = -1.5;
       const result = selectNextQuestion(state, mockQuestions);
-      expect(result?.id).toBe("1"); // b=-2 is closest to -1.5
+      expect(result?.id).toBe("4"); // b=-1: P при theta=-1.5 ≈ 0.50
+    });
+
+    it("should advance to a harder question when theta is high", () => {
+      const state = initIRTState();
+      state.theta = 1.8;
+      const result = selectNextQuestion(state, mockQuestions);
+      expect(result?.id).toBe("3"); // b=2 — по уровню theta
     });
 
     it("should balance skill categories", () => {
@@ -179,7 +201,19 @@ describe("IRT Algorithm", () => {
       const state = initIRTState();
       const newState = updateIRTState(state, question, true);
       expect(newState.thetaHistory.length).toBe(2);
-      expect(newState.thetaHistory[0]).toBe(-2.0);
+      expect(newState.thetaHistory[0]).toBe(THETA_PRIOR);
+    });
+
+    it("should record the response for MLE estimation", () => {
+      const state = initIRTState();
+      const newState = updateIRTState(state, question, true);
+      expect(newState.responses.length).toBe(1);
+      expect(newState.responses[0]).toMatchObject({
+        a: question.a,
+        b: question.b,
+        c: question.c,
+        observed: 1,
+      });
     });
   });
 

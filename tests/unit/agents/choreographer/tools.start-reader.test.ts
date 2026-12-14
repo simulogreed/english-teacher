@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { makeChoreographerTools } from "@/agents/choreographer/tools";
 import { logger } from "@/lib/logger";
+import type { StudentContext } from "@/agents/choreographer/prompts";
 
 /**
  * F3 / AC-F3-2..AC-F3-7: инструмент `startReader`.
@@ -105,10 +106,22 @@ interface ToolPart {
   output?: Record<string, unknown>;
 }
 
-async function runStartReader(input: { topic: string; level?: "A2" | "B1" }) {
-  const tools = makeChoreographerTools("local");
+async function runStartReader(
+  input: { topic?: string; level?: string },
+  profile?: Omit<StudentContext, "learner">,
+  chatId?: string | null,
+) {
+  const tools = makeChoreographerTools(
+    "local",
+    undefined,
+    profile ? () => profile : undefined,
+    undefined,
+    undefined,
+    undefined,
+    chatId !== undefined ? () => chatId : undefined,
+  );
   const execute = tools.startReader.execute as unknown as (
-    args: { topic: string; level?: "A2" | "B1" },
+    args: { topic?: string; level?: string },
     options: unknown,
   ) => AsyncGenerator<{ parts: ToolPart[] }>;
 
@@ -157,8 +170,139 @@ describe("startReader: регистрация и вход", () => {
     };
     expect(schema.safeParse({ topic: "detective story" }).success).toBe(true);
     expect(schema.safeParse({ topic: "detective story", level: "B1" }).success).toBe(true);
-    expect(schema.safeParse({}).success).toBe(false);
-    expect(schema.safeParse({ topic: "x", level: "C1" }).success).toBe(false);
+    // Тема необязательна: «хочу почитать книгу» → мягкий детектив по профилю.
+    expect(schema.safeParse({}).success).toBe(true);
+    // Переработка: принимаем весь диапазон CEFR и legacy-полосы.
+    for (const level of ["A1", "A2", "B1", "B2", "C1", "C2", "beginner", "advanced"]) {
+      expect(schema.safeParse({ topic: "x", level }).success).toBe(true);
+    }
+    expect(schema.safeParse({ topic: "x", level: "D7" }).success).toBe(false);
+  });
+});
+
+describe("startReader: уровень и учебный фокус из профиля", () => {
+  beforeEach(() => {
+    llmGenerateObjectMock.mockResolvedValueOnce(PLAN).mockResolvedValueOnce(CHAPTER_JSON);
+    generateTextMock.mockResolvedValue({ text: VALID_A2_TEXT });
+  });
+
+  it("без темы берёт мягкий детектив и всё равно генерирует книгу", async () => {
+    const chunks = await runStartReader({});
+    const planPrompt = llmGenerateObjectMock.mock.calls[0][2] as string;
+    expect(planPrompt).toContain("a cozy small-town mystery");
+    expect(toolOutput(chunks).readerId).toBe("reader-1");
+  });
+
+  it("без явного level берёт текущий CEFR профиля, а не A2", async () => {
+    const chunks = await runStartReader(
+      { topic: "detective story" },
+      {
+        cefrLevel: "B2",
+        weakAreas: [],
+        currentTopicsInProgress: [],
+        goals: [],
+      },
+    );
+
+    const output = toolOutput(chunks);
+    expect(output.level).toBe("B2");
+    expect(output.levelSource).toBe("profile");
+    const dbInput = createReaderDbMock.mock.calls[0][0] as { level: string };
+    expect(dbInput.level).toBe("B2");
+    const [textOptions] = generateTextMock.mock.calls[0] as [{ prompt: string }];
+    expect(textOptions.prompt).toContain("LEVEL LIMITS (B2)");
+    expect(textOptions.prompt).toContain("B2 grammar");
+  });
+
+  it("явный уровень дальше ±1 от профиля подтягивается к соседнему", async () => {
+    const chunks = await runStartReader(
+      { topic: "detective story", level: "A1" },
+      {
+        cefrLevel: "B2",
+        weakAreas: [],
+        currentTopicsInProgress: [],
+        goals: [],
+      },
+    );
+
+    const output = toolOutput(chunks);
+    expect(output.level).toBe("B1");
+    expect(output.levelSource).toBe("clamped");
+    expect(output.requestedLevel).toBe("A1");
+    const dbInput = createReaderDbMock.mock.calls[0][0] as { level: string };
+    expect(dbInput.level).toBe("B1");
+  });
+
+  it("явный уровень в пределах ±1 уважается", async () => {
+    const chunks = await runStartReader(
+      { topic: "detective story", level: "B2" },
+      {
+        cefrLevel: "B1",
+        weakAreas: [],
+        currentTopicsInProgress: [],
+        goals: [],
+      },
+    );
+
+    expect(toolOutput(chunks).level).toBe("B2");
+    expect(toolOutput(chunks).levelSource).toBe("requested");
+  });
+
+  it("темы в работе/освоенные попадают в план и текст, избыток ограничен", async () => {
+    const profile: Omit<StudentContext, "learner"> = {
+      cefrLevel: "B1",
+      weakAreas: ["Present Perfect"],
+      currentTopicsInProgress: [
+        "Past Simple",
+        "Present Perfect",
+        "Conditionals",
+        "Passive Voice",
+      ],
+      completedTopics: ["Present Simple", "Articles"],
+      goals: ["travel"],
+    };
+    const chunks = await runStartReader({ topic: "detective story" }, profile);
+
+    const planPrompt = llmGenerateObjectMock.mock.calls[0][2] as string;
+    const textPrompt = generateTextMock.mock.calls[0][0].prompt as string;
+    for (const prompt of [planPrompt, textPrompt]) {
+      expect(prompt).toContain("## LEARNER CONTEXT");
+      expect(prompt).toContain("Present Perfect");
+      expect(prompt).toContain("Present Simple, Articles");
+      // Приоритет у темы, пересекающейся со слабым местом; активных целей — 2.
+      expect(prompt).toContain("at most 2");
+      expect(prompt).toContain("1 more topic(s) in progress");
+      expect(prompt).not.toContain("Passive Voice");
+    }
+
+    const dbInput = createReaderDbMock.mock.calls[0][0] as {
+      plan: { learningFocus?: Record<string, unknown> };
+    };
+    expect(dbInput.plan.learningFocus).toMatchObject({
+      currentTopics: ["Present Perfect", "Past Simple", "Conditionals"],
+      masteredTopics: ["Present Simple", "Articles"],
+      activeTargets: ["Present Perfect", "Past Simple"],
+      omittedCurrentTopics: 1,
+    });
+    expect(toolOutput(chunks).learningFocus).toMatchObject({
+      activeTargets: ["Present Perfect", "Past Simple"],
+    });
+  });
+
+  it("без тем в работе активной целью становятся слабые места", async () => {
+    await runStartReader(
+      { topic: "space" },
+      {
+        cefrLevel: "A2",
+        weakAreas: ["articles", "word order"],
+        currentTopicsInProgress: [],
+        completedTopics: ["Present Simple"],
+        goals: [],
+      },
+    );
+    const textPrompt = generateTextMock.mock.calls[0][0].prompt as string;
+    expect(textPrompt).toContain("Recycle these learner targets");
+    expect(textPrompt).toContain("articles, word order");
   });
 });
 
@@ -230,9 +374,9 @@ describe("startReader: happy path (AC-F3-2, AC-F3-5)", () => {
     expect(textOptions.temperature).toBe(0.2);
     expect(textOptions.maxRetries).toBe(0);
     // Без EOS-стопа Qwen3-4B зацикливается и генерит до контекста (>6 мин) —
-    // вызов текста главы обязан иметь кап и разрыватель повторов (2026-10-26;
-    // кап поднят до 2000 токенов — live 4B писал главы по ~991 слово).
-    expect(textOptions.maxOutputTokens).toBe(2000);
+    // вызов текста главы обязан иметь кап и разрыватель повторов. Кап теперь
+    // один на все главы: 1.8×chapterMax профиля (A2: ceil(750×1.8)=1350).
+    expect(textOptions.maxOutputTokens).toBe(1350);
     expect(textOptions.frequencyPenalty).toBe(0.3);
     expect(textOptions.output).toBeUndefined();
     expect(textOptions.prompt).toContain("PLAIN ENGLISH PROSE");
@@ -251,6 +395,18 @@ describe("startReader: happy path (AC-F3-2, AC-F3-5)", () => {
     expect(dbInput.level).toBe("B1");
     const [textOptions] = generateTextMock.mock.calls[0] as [{ prompt: string }];
     expect(textOptions.prompt).toContain("B1");
+  });
+
+  it("книга привязывается к текущему чату (chatId из провайдера)", async () => {
+    await runStartReader({ topic: "detective story" }, undefined, "chat-42");
+    const dbInput = createReaderDbMock.mock.calls[0][0] as { chatId?: string | null };
+    expect(dbInput.chatId).toBe("chat-42");
+  });
+
+  it("без провайдера чата chatId = null (legacy-поведение)", async () => {
+    await runStartReader({ topic: "detective story" });
+    const dbInput = createReaderDbMock.mock.calls[0][0] as { chatId?: string | null };
+    expect(dbInput.chatId).toBeNull();
   });
 
   it("AC-F3-7: внешний fetch не вызывается", async () => {
@@ -334,6 +490,31 @@ describe("startReader: repair (AC-F3-3)", () => {
     expect(repairPrompt).toContain("REPAIR");
     expect(repairPrompt).toContain("evidence not found for Q2");
     expect(repairPrompt).toContain(VALID_A2_TEXT);
+    expect(createReaderDbMock).toHaveBeenCalledTimes(1);
+    expect(toolOutput(chunks).failed).toBeUndefined();
+  });
+
+  it("glossary-only провал — repair только JSON по тому же тексту", async () => {
+    const badGlossary = {
+      ...CHAPTER_JSON,
+      glossary: CHAPTER_JSON.glossary.map((entry, index) =>
+        index === 0 ? { ...entry, word: "banana" } : entry,
+      ),
+    };
+    llmGenerateObjectMock
+      .mockResolvedValueOnce(PLAN)
+      .mockResolvedValueOnce(badGlossary)
+      .mockResolvedValueOnce(CHAPTER_JSON);
+    generateTextMock.mockResolvedValue({ text: VALID_A2_TEXT });
+
+    const chunks = await runStartReader({ topic: "detective story" });
+
+    expect(generateTextMock).toHaveBeenCalledTimes(1);
+    expect(llmGenerateObjectMock).toHaveBeenCalledTimes(3);
+    const repairPrompt = llmGenerateObjectMock.mock.calls[2][2] as string;
+    expect(repairPrompt).toContain("REPAIR");
+    expect(repairPrompt).toContain("glossary");
+    expect(repairPrompt).toContain("banana");
     expect(createReaderDbMock).toHaveBeenCalledTimes(1);
     expect(toolOutput(chunks).failed).toBeUndefined();
   });

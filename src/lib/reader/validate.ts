@@ -1,8 +1,8 @@
 /**
  * Детерминированный level gate для graded reader (F1).
  *
- * Чистая функция проверки главы/книги по уровню A2/B1: coverage по top-N NGSL,
- * бюджет новых слов, длина предложений, evidence, carry-over, объём. Результат
+ * Чистая функция проверки главы/книги по уровню A1–C2: coverage по top-N NGSL,
+ * бюджет новых слов, длина предложений, evidence, глоссарий, carry-over, объём. Результат
  * пригоден для одного repair-промпта (поле `ok` + `violations` с деталями).
  *
  * Это эвристики, а не семантический факт-чек: coverage — по top-N списку уровня,
@@ -13,7 +13,13 @@ import { getLevelProfile, getTopNWords, type ReaderLevel } from "./level";
 import { lemmatize, tokenize } from "./lemmatize";
 
 export type ReaderViolationCode =
-  "coverage" | "newWords" | "sentenceLength" | "evidence" | "carryOver" | "volume";
+  | "coverage"
+  | "newWords"
+  | "sentenceLength"
+  | "evidence"
+  | "glossary"
+  | "carryOver"
+  | "volume";
 
 export interface ReaderViolation {
   code: ReaderViolationCode;
@@ -60,6 +66,23 @@ export interface NewWordsCheck {
   extra: string[];
 }
 
+/**
+ * Согласованность глоссария с текстом. Глоссарий — обещание ученику:
+ * «вот новые слова этой главы». Если слово не встречается, является базовой
+ * лексикой уровня или введено один раз (не повторено), обещание нарушается.
+ * Это дешёвая детерминированная проверка; семантику перевода она не судит.
+ */
+export interface GlossaryCheck {
+  ok: boolean;
+  /** Слова глоссария, которых нет в тексте главы. */
+  missingInText: string[];
+  /** Слова глоссария из top-N известных слов уровня. */
+  knownWords: string[];
+  /** Off-list слова глоссария, встречающиеся в тексте реже двух раз. */
+  notRepeated: string[];
+  duplicates: string[];
+}
+
 export interface ReaderChapterValidationResult {
   ok: boolean;
   coverage: number;
@@ -67,6 +90,7 @@ export interface ReaderChapterValidationResult {
   newWords: NewWordsCheck;
   sentenceLength: SentenceLengthCheck;
   evidence: EvidenceCheck;
+  glossary: GlossaryCheck;
   carryOver: CarryOverCheck;
   volume: VolumeCheck;
   violations: ReaderViolation[];
@@ -208,6 +232,75 @@ export function checkNewWords(
   };
 }
 
+// ─── Glossary consistency ───────────────────────────────────────────────
+
+/**
+ * Проверяет, что глоссарий действительно описывает новые слова этой главы.
+ * Для многословных единиц (look after) проверяем последовательность лемм и
+ * не применяем бюджет повторов — он считается для одиночных лемм.
+ */
+export function checkGlossary(
+  glossary: readonly { word: string }[],
+  text: string,
+  level: ReaderLevel,
+  properNouns: readonly string[] = [],
+): GlossaryCheck {
+  const allowed = new Set<string>(getTopNWords(level));
+  const proper = isProperNouns(properNouns, text);
+  const allLemmas = tokenize(text).map(lemmatize);
+  const lemmaSet = new Set(allLemmas);
+  const frequency = new Map<string, number>();
+  for (const lemma of allLemmas) frequency.set(lemma, (frequency.get(lemma) ?? 0) + 1);
+  const lemmaSequence = ` ${allLemmas.join(" ")} `;
+
+  const missingInText: string[] = [];
+  const knownWords: string[] = [];
+  const notRepeated: string[] = [];
+  const duplicates: string[] = [];
+  const seen = new Set<string>();
+
+  for (const entry of glossary) {
+    const word = entry.word.trim();
+    if (!word) continue;
+    const parts = tokenize(word).map(lemmatize).filter(Boolean);
+    if (parts.length === 0) continue;
+    const key = parts.join(" ");
+    if (seen.has(key)) {
+      duplicates.push(word);
+      continue;
+    }
+    seen.add(key);
+
+    const isPresent =
+      parts.length === 1
+        ? lemmaSet.has(parts[0])
+        : lemmaSequence.includes(` ${parts.join(" ")} `);
+    if (!isPresent) {
+      missingInText.push(word);
+      continue;
+    }
+    if (parts.length !== 1 || proper.has(parts[0])) continue;
+    const lemma = parts[0];
+    if (allowed.has(lemma)) {
+      knownWords.push(word);
+    } else if ((frequency.get(lemma) ?? 0) < 2) {
+      notRepeated.push(word);
+    }
+  }
+
+  return {
+    ok:
+      missingInText.length === 0 &&
+      knownWords.length === 0 &&
+      notRepeated.length === 0 &&
+      duplicates.length === 0,
+    missingInText,
+    knownWords,
+    notRepeated,
+    duplicates,
+  };
+}
+
 // ─── Sentence length (AC-F1-4) ──────────────────────────────────────────
 
 export function checkSentenceLength(text: string, level: ReaderLevel): SentenceLengthCheck {
@@ -313,6 +406,8 @@ export interface ReaderChapterInput {
   previousGlossaryLemmas?: readonly string[];
   previousSentences?: string[];
   evidence?: string;
+  /** Глоссарий главы: проверяется согласованность с текстом. */
+  glossary?: readonly { word: string }[];
 }
 
 export function validateReaderChapter(input: ReaderChapterInput): ReaderChapterValidationResult {
@@ -324,6 +419,12 @@ export function validateReaderChapter(input: ReaderChapterInput): ReaderChapterV
     input.evidence === undefined
       ? { ok: true, found: true }
       : checkEvidence(input.evidence, input.text);
+  const glossary = checkGlossary(
+    input.glossary ?? [],
+    input.text,
+    input.level,
+    input.properNouns ?? [],
+  );
   const carryOver = checkCarryOver({
     chapterLemmas: tokenize(input.text).map(lemmatize),
     chapterSentences: splitSentences(input.text),
@@ -362,10 +463,30 @@ export function validateReaderChapter(input: ReaderChapterInput): ReaderChapterV
       message: "evidence не найден в тексте главы",
     });
   }
+  if ((input.glossary ?? []).length > 0 && !glossary.ok) {
+    const reasons = [
+      glossary.missingInText.length > 0 ? `нет в тексте: ${glossary.missingInText.join(", ")}` : "",
+      glossary.knownWords.length > 0 ? `известные слова: ${glossary.knownWords.join(", ")}` : "",
+      glossary.notRepeated.length > 0
+        ? `не повторены: ${glossary.notRepeated.join(", ")}`
+        : "",
+      glossary.duplicates.length > 0 ? `дубли: ${glossary.duplicates.join(", ")}` : "",
+    ].filter(Boolean);
+    violations.push({
+      code: "glossary",
+      message: `глоссарий не согласован с текстом (${reasons.join("; ")})`,
+    });
+  }
   if (!carryOver.ok) {
     violations.push({
       code: "carryOver",
       message: `повторов из предыдущего глоссария ${carryOver.repeatedLemmas.length} (нужно ≥${CARRY_OVER_MIN_REPEATED})`,
+    });
+  }
+  if (carryOver.duplicates.length > 0) {
+    violations.push({
+      code: "carryOver",
+      message: `предложения повторяют предыдущую главу: ${carryOver.duplicates.length}`,
     });
   }
   if (!volume.ok) {
@@ -382,6 +503,7 @@ export function validateReaderChapter(input: ReaderChapterInput): ReaderChapterV
     newWords,
     sentenceLength,
     evidence,
+    glossary,
     carryOver,
     volume,
     violations,
